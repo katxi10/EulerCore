@@ -48,6 +48,20 @@ def square(grid, x0, width):
     return xp.asarray(avg)
 
 
+def cell_average(func, grid, n_gauss=5):
+    """Cell averages of a smooth function func(x) (NumPy-vectorised) by Gauss-Legendre quadrature.
+
+    n_gauss points integrate polynomials of degree 2*n_gauss - 1 exactly. All
+    cells incl. ghosts.
+    """
+    nodes, weights = np.polynomial.legendre.leggauss(n_gauss)
+    xc = to_numpy(grid.x_centres)
+    avg = np.zeros(grid.n_total)
+    for xi, w in zip(nodes, weights):
+        avg += 0.5 * w * func(xc + 0.5 * grid.dx * xi)
+    return xp.asarray(avg)
+
+
 PROFILES = {"gaussian": gaussian, "square": square}
 
-__all__ = ["gaussian", "square", "PROFILES"]
+__all__ = ["gaussian", "square", "cell_average", "PROFILES"]

@@ -36,8 +36,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 | 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | done |
 | 1D-1 | Linear advection | `dim-1d` | done |
 | 1D-2 | Inviscid Burgers equation | `dim-1d` | done |
-| 1D-3 | 1D Poisson solver | `dim-1d` | in progress |
-| 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | open |
+| 1D-3 | 1D Poisson solver | `dim-1d` | done |
+| 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | in progress |
 | 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
 | 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | open |
 | 2D-3 | Projection method (Chorin), periodic domain | `dim-2d` | open |
@@ -86,6 +86,7 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
   2. Implement Jacobi and Gauss-Seidel yourself to see convergence rates.
   3. Pure Neumann case with fixed reference pressure.
 - **Validation:** manufactured solution (e.g. p = sin(πx)), order ≈ 2; iteration count vs. N for the iterative solvers.
+- **Notes (done):** `src/eulercore/poisson.py` (`solve_poisson(rhs, grid, bc, method)` with direct, Jacobi, red-black Gauss-Seidel, SOR, CG; matrix-free operator via ghost cells, boundary values lifted to the rhs), `cases/poisson_1d.py`, `tests/test_poisson.py`. Order 2.00 for all boundary conditions up to N = 512. Iterations to 1e-8 at N = 128: Jacobi 43 765, GS 22 425, SOR 420, CG 128. Plain Jacobi does not converge for pure Neumann (checkerboard mode, eigenvalue −1); damped Jacobi does. Details in `docs/notes/1d3_poisson.md`.
 
 ### 1D-4 – 1D projection and incompressible toy problem
 - **Goal:** understand the projection step before it is needed in 2D.
