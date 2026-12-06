@@ -33,8 +33,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 
 | Step | Topic | Branch | Status |
 | --- | --- | --- | --- |
-| 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | in progress (skeleton done) |
-| 1D-1 | Linear advection | `dim-1d` | open |
+| 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | done |
+| 1D-1 | Linear advection | `dim-1d` | in progress |
 | 1D-2 | Inviscid Burgers equation | `dim-1d` | open |
 | 1D-3 | 1D Poisson solver | `dim-1d` | open |
 | 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | open |

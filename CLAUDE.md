@@ -15,7 +15,7 @@ EulerCore is a personal learning project: a finite-volume solver for the incompr
 
 ## Current step
 
-**1D-0 – Setup and 1D grid** on branch `dim-1d` (see `docs/PLAN.md`). Update this line when a step is finished.
+**1D-1 – Linear advection** on branch `dim-1d` (see `docs/PLAN.md`). Update this line when a step is finished.
 
 ## Environment
 
