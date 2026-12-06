@@ -34,8 +34,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 | Step | Topic | Branch | Status |
 | --- | --- | --- | --- |
 | 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | done |
-| 1D-1 | Linear advection | `dim-1d` | in progress |
-| 1D-2 | Inviscid Burgers equation | `dim-1d` | open |
+| 1D-1 | Linear advection | `dim-1d` | done |
+| 1D-2 | Inviscid Burgers equation | `dim-1d` | in progress |
 | 1D-3 | 1D Poisson solver | `dim-1d` | open |
 | 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | open |
 | 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
@@ -67,6 +67,7 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
   2. Upwind, central and a limited second-order scheme, exchangeable.
   3. L1 error and convergence study (N = 50 … 400).
 - **Validation:** Gaussian and square pulse after one period; observed order ≈ 1 (upwind) and ≈ 2 (smooth pulse, second order); no overshoots with limiter.
+- **Notes (done):** `cases/advection_1d.py`, `tests/test_advection.py`. Convergence study uses a Gaussian with σ = 0.1 and N = 50 … 800: with σ = 0.05 upwind stays pre-asymptotic (order ≈ 0.5). Observed orders at N = 800: upwind 0.92, central 2.00, QUICK 2.01, MUSCL minmod 1.84, van Leer 1.96. Details in `docs/notes/1d1_linear_advection.md`.
 
 ### 1D-2 – Inviscid Burgers equation
 - **Goal:** the nonlinear convective term, the 1D analogue of (u·∇)u.
