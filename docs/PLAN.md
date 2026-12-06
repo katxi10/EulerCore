@@ -1,160 +1,194 @@
 # EulerCore – Work plan
 
-Single source of truth for the project plan. Update the status table when a milestone is finished or the plan changes.
+Single source of truth for the project plan. Update the status table when a step is finished or the plan changes.
+
+## Scope
+
+- **Incompressible Euler equations** (inviscid, constant density):
+  ∂u/∂t + (u·∇)u = −∇p/ρ,  ∇·u = 0
+- Finite-volume method on **uniform Cartesian grids**, staggered (MAC) arrangement from 2D on
+- General enough for simple flows: periodic domains, slip walls, inflow/outflow
+- Order: **1D → 2D → 3D**, each dimension on its own branch, merged into `main` when validated
+- Later, maybe: viscous term (Navier-Stokes), GPU acceleration, compressible Euler, curvilinear grids
+
+## Why 1D is a building-block phase
+
+In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t). The pressure can only accelerate the whole column, du/dt = −(p_out − p_in)/(ρL). There is no "flow" to compute. 1D is therefore used to build and test the pieces that 2D and 3D need:
+
+1. the convective term (linear advection, then the nonlinear Burgers term u ∂u/∂x)
+2. a Poisson solver (the pressure equation)
+3. the projection step (make a velocity field divergence-free)
+
+## Branches
+
+| Branch | Content | Merged into `main` when |
+| --- | --- | --- |
+| `dim-1d` | steps 1D-0 to 1D-4 | all 1D validation tests pass |
+| `dim-2d` | steps 2D-1 to 2D-4 (2D-5, 2D-6 optional) | all 2D validation tests pass |
+| `dim-3d` | steps 3D-1 to 3D-3 | all 3D validation tests pass |
+
+`dim-2d` is created from `main` after `dim-1d` is merged, `dim-3d` after `dim-2d`. Small steps can be committed directly on the dimension branch; a pull request from the branch into `main` closes the phase.
 
 ## Status
 
-| Milestone | Topic | Status |
-| --- | --- | --- |
-| M0 | Setup and equations | in progress |
-| M1 | 1D linear advection | open |
-| M2 | 1D Euler, first order (Sod) | open |
-| M3 | Better Riemann solvers (HLLC, Roe) | open |
-| M4 | Second order (MUSCL, SSP-RK) | open |
-| M5 | GPU port in 1D | open |
-| M6 | 2D Cartesian | open |
-| M7 | 3D Cartesian | open |
-| M8 | Curvilinear structured grids | open |
-| M9 | 3D application and GPU optimisation | open |
-| M10 | Outlook: meshes from STEP geometry | open |
+| Step | Topic | Branch | Status |
+| --- | --- | --- | --- |
+| 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | in progress (skeleton done) |
+| 1D-1 | Linear advection | `dim-1d` | open |
+| 1D-2 | Inviscid Burgers equation | `dim-1d` | open |
+| 1D-3 | 1D Poisson solver | `dim-1d` | open |
+| 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | open |
+| 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
+| 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | open |
+| 2D-3 | Projection method (Chorin), periodic domain | `dim-2d` | open |
+| 2D-4 | Boundary conditions: slip walls, inflow, outflow | `dim-2d` | open |
+| 2D-5 | Optional: viscous term (Navier-Stokes) | `dim-2d` | open |
+| 2D-6 | Optional: obstacles as blocked cells | `dim-2d` | open |
+| 3D-1 | 3D MAC grid, operators, Poisson solver | `dim-3d` | open |
+| 3D-2 | 3D solver and validation | `dim-3d` | open |
+| 3D-3 | Performance and optional GPU | `dim-3d` | open |
 
-## Principles
+## Steps
 
-- Correct first, then fast: NumPy on the CPU is the reference, the GPU must reproduce it.
-- One dimension at a time: 1D → 2D → 3D, each with a convergence study.
-- Structured grids, cell-centred FVM: Cartesian first, then curvilinear.
-- Meshes from libraries (gmsh, meshio); the solver only reads node coordinates (i, j, k).
-- The owner writes the core algorithms; Claude Code explains and reviews.
-- GPU-friendly data layout from the start: `U[nvar, nx, ny, nz]`, vectorised.
-
-Phases: 1D foundations (M0–M4, CPU) → GPU port (M5) → multi-dimensional (M6–M7) → curvilinear and 3D (M8–M9) → STEP import (M10). Each phase ends with a gate: the next one starts only when its validation cases pass.
-
-## Milestones
-
-### M0 – Setup and equations
-- **Goal:** working environment; Euler equations in conservative form as a data structure in code.
-- **Theory:** conservation form ∂U/∂t + ∇·F(U) = 0; conservative vs. primitive variables; ideal gas (γ = 1.4); hyperbolicity, eigenvalues u − c, u, u + c.
+### 1D-0 – Setup and 1D grid
+- **Goal:** working environment and a `Grid1D` object.
+- **Theory:** cell-centred finite volumes: cell averages, faces, ghost cells; what "conservative" means discretely.
 - **Steps:**
-  1. Python environment in WSL2, repository skeleton (`pyproject.toml`, `src/eulercore/`, `tests/`).
-  2. `gas.py`: `prim_to_cons`, `cons_to_prim`, `sound_speed`, `euler_flux_1d`.
-  3. Set up pytest, first test.
-- **Validation:** round trip prim → cons → prim to machine precision; flux of a gas at rest = (0, p, 0).
+  1. Package skeleton, `pyproject.toml`, backend switch `xp` (already on `m0-setup`, carried over to `dim-1d`).
+  2. `grid.py`: `Grid1D` with cell centres, face positions, Δx, number of ghost cells.
+  3. First tests.
+- **Validation:** grid geometry tests (face/centre positions, sum of cell widths = domain length).
 
-### M1 – Linear advection in 1D
-- **Goal:** understand the FVM framework (cell averages, face fluxes, ghost cells) on the simplest hyperbolic equation.
-- **Theory:** FVM update U_i^{n+1} = U_i^n − Δt/Δx (F_{i+½} − F_{i−½}); CFL condition; upwind, Lax-Friedrichs, Lax-Wendroff; modified equation, numerical diffusion vs. dispersion; Godunov's theorem.
+### 1D-1 – Linear advection
+- **Goal:** discretise a convective term ∂φ/∂t + a ∂φ/∂x = 0 in finite-volume form.
+- **Theory:** face fluxes F_{i+½}; upwind vs. central vs. QUICK; CFL condition; numerical diffusion vs. dispersion (modified equation); TVD limiters (minmod, van Leer) as a fix for oscillations; explicit Euler vs. RK2/RK3.
 - **Steps:**
-  1. Grid, ghost cells, periodic boundary condition.
-  2. Implement and compare the three schemes.
-  3. L1 error norm and convergence study (N = 50, 100, 200, 400).
-- **Validation:** Gaussian and square pulse after one period; observed order ≈ 1 (upwind) and ≈ 2 (Lax-Wendroff, smooth pulse); oscillations at the square pulse with Lax-Wendroff.
+  1. Periodic boundary via ghost cells.
+  2. Upwind, central and a limited second-order scheme, exchangeable.
+  3. L1 error and convergence study (N = 50 … 400).
+- **Validation:** Gaussian and square pulse after one period; observed order ≈ 1 (upwind) and ≈ 2 (smooth pulse, second order); no overshoots with limiter.
 
-### M2 – 1D Euler, first order (Sod shock tube)
-- **Goal:** a complete Godunov-type solver for a nonlinear system.
-- **Theory:** Riemann problem and wave structure (rarefaction, contact, shock); Rankine-Hugoniot; approximate Riemann solvers Rusanov and HLL; time step from max(|u| + c).
+### 1D-2 – Inviscid Burgers equation
+- **Goal:** the nonlinear convective term, the 1D analogue of (u·∇)u.
+- **Theory:** ∂u/∂t + ∂(u²/2)/∂x = 0; characteristics; wave steepening and shock formation; why the conservative form matters (correct shock speed); Godunov / Rusanov flux; time step from max|u|.
 - **Steps:**
-  1. Exact Riemann solver after Toro ch. 4 as reference (Newton iteration for p*).
-  2. Rusanov and HLL flux, transmissive boundaries, adaptive Δt.
-  3. Plot ρ, u, p, e against the exact solution at t = 0.2.
-- **Validation:** Sod problem; L1 error decreases roughly with N^−½ to N^−1 (discontinuities limit the order).
+  1. Conservative flux u²/2 with an upwind-type face flux.
+  2. Sine wave until and after breaking; Riemann problems (shock, rarefaction).
+- **Validation:** before breaking: exact solution from characteristics (order ≈ 1 / 2); shock speed = (uL + uR)/2.
 
-### M3 – Better Riemann solvers
-- **Goal:** understand why HLLC and Roe resolve contact discontinuities more sharply.
-- **Theory:** HLLC (restoring the contact wave); Roe linearisation, Roe averages; Harten entropy fix; carbuncle phenomenon as an outlook to 2D.
+### 1D-3 – 1D Poisson solver
+- **Goal:** solve d²p/dx² = f, the core of every incompressible solver.
+- **Theory:** finite-volume discretisation of the Laplacian (three-point stencil); Dirichlet and Neumann boundaries; pure Neumann problem: solvability condition ∫f = 0 and the free constant in p; sparse matrices (`scipy.sparse`), direct solve vs. iterative (Jacobi, Gauss-Seidel, CG).
 - **Steps:**
-  1. Implement HLLC and Roe with the common interface `flux(UL, UR, n) -> F`.
-  2. Run Toro tests 1–5 for all four fluxes.
-- **Validation:** Toro tests incl. 123 problem (near vacuum) and strong shock; Roe without entropy fix shows the expansion shock in test 1.
+  1. Assemble the matrix with `scipy.sparse`, solve directly.
+  2. Implement Jacobi and Gauss-Seidel yourself to see convergence rates.
+  3. Pure Neumann case with fixed reference pressure.
+- **Validation:** manufactured solution (e.g. p = sin(πx)), order ≈ 2; iteration count vs. N for the iterative solvers.
 
-### M4 – Second order: MUSCL and Runge-Kutta
-- **Goal:** high order in smooth regions, no oscillations at shocks.
-- **Theory:** MUSCL reconstruction; TVD and limiters (minmod, van Leer, superbee); reconstruction in primitive vs. characteristic variables; SSP-RK2/RK3 (Shu-Osher).
+### 1D-4 – 1D projection and incompressible toy problem
+- **Goal:** understand the projection step before it is needed in 2D.
+- **Theory:** Helmholtz decomposition; projection: u = u* − Δt ∇p/ρ with ∇²p = ρ ∇·u*/Δt; on a staggered 1D grid this makes u uniform; pressure as a Lagrange multiplier for ∇·u = 0.
 - **Steps:**
-  1. `reconstruction.py` with exchangeable limiter.
-  2. SSP-RK2 and RK3 in `timestepping.py`.
-  3. Convergence study on a smooth solution.
-- **Validation:** Sod and Shu-Osher problem; smooth density wave with order ≈ 2.
+  1. 1D staggered arrangement: u on faces, p in cells.
+  2. Project a non-uniform u* and check that the result is uniform and equal to the mean flux.
+  3. Toy problem: pipe with prescribed pressure difference, du/dt = −Δp/(ρL).
+- **Validation:** projected u uniform to machine precision; u(t) matches the exact linear growth.
 
-### M5 – GPU port in 1D
-- **Goal:** write backend-independent Python code and see where GPU time really goes.
-- **Theory:** SIMT model; memory bandwidth as the limit for FVM (low arithmetic intensity); avoid host-device transfers; kernel launch overhead; float32 vs. float64 (consumer RDNA has much lower FP64 throughput).
+### 2D-1 – Staggered MAC grid and discrete operators
+- **Goal:** data layout and operators for 2D incompressible flow.
+- **Theory:** MAC grid (Harlow & Welch): u on x-faces, v on y-faces, p in cells; why staggering avoids checkerboard pressure; discrete divergence, gradient and Laplacian; discrete identity div(grad p) = Laplacian p.
 - **Steps:**
-  1. Install ROCm 7.2.1 in WSL2 and the backend (CuPy first, PyTorch-ROCm as fallback); `backend.py` with `xp`.
-  2. Switch all modules to `xp`; no `.item()` calls in the loop except for Δt.
-  3. Benchmark CPU vs. GPU for N = 10^3 … 10^7 cells, float32 and float64.
-- **Validation:** GPU result = CPU result (float64, deviation < 1e-12); speed-up curve shows from which size the GPU wins.
+  1. `Grid2D`, arrays `u[nx+1, ny]`, `v[nx, ny+1]`, `p[nx, ny]` (plus ghost layers).
+  2. `divergence`, `gradient`, `laplacian` as vectorised `xp` operations.
+- **Validation:** operators exact on linear fields, order 2 on smooth manufactured fields; div(grad) equals the Laplacian matrix to machine precision.
 
-### M6 – 2D on Cartesian grids
-- **Goal:** from 1D to 2D: fluxes in x and y, residual as a sum.
-- **Theory:** unsplit methods vs. dimensional splitting (Strang); rotational invariance (1D Riemann solver in normal direction); 2D CFL; carbuncle with Roe/HLLC.
+### 2D-2 – Pressure Poisson solver in 2D
+- **Goal:** fast and robust pressure solve.
+- **Theory:** five-point Laplacian as a sparse matrix; direct sparse LU vs. CG (symmetric positive (semi-)definite); FFT solver for periodic domains; cost scaling with N.
 - **Steps:**
-  1. Extend arrays to `U[4, nx, ny]`, fluxes via `xp` slicing.
-  2. Slip wall boundary condition (mirror the normal velocity).
-  3. Output as image and `.vts`.
-- **Validation:** isentropic vortex (exact solution, order ≈ 2); Sod along the diagonal (symmetry); 2D Riemann problem configuration 3 after Lax-Liu (qualitative vs. literature).
+  1. Sparse matrix + direct solve; CG from `scipy.sparse.linalg`.
+  2. FFT solver for the periodic case.
+- **Validation:** manufactured solution, order ≈ 2; all solvers agree; timing table vs. grid size.
 
-### M7 – 3D on Cartesian grids
-- **Goal:** full 3D Euler equations; estimate the GPU memory budget.
-- **Theory:** third flux direction; memory: 256³ cells × 5 variables × 8 bytes ≈ 0.67 GB per field, about 10 fields with RK stages and fluxes ≈ 7 GB (RX 9070 XT: 16 GB).
+### 2D-3 – Projection method (Chorin), periodic domain
+- **Goal:** first real incompressible flow.
+- **Theory:** fractional step: predictor u* = uⁿ − Δt (u·∇)u, Poisson for p, corrector; convective term on the MAC grid (interpolation of velocities to faces); central (energy-conserving) vs. upwind (dissipative) convection; RK time stepping; CFL in 2D; kinetic energy as a diagnostic (exactly conserved by inviscid Euler).
 - **Steps:**
-  1. `U[5, nx, ny, nz]`, code as dimension-generic as possible (loop over axes).
-  2. Benchmark 64³, 128³, 256³ on CPU and GPU.
-- **Validation:** spherical explosion after Toro (vs. 1D radial reference); 3D Sod in each axis direction gives identical profiles.
+  1. Convective term on the MAC grid, central and upwind.
+  2. Time loop: predictor, Poisson, corrector.
+  3. Diagnostics: max |∇·u|, kinetic energy, plots.
+- **Validation:** Taylor-Green vortex (steady solution of the inviscid Euler equations; any change of kinetic energy is numerical dissipation); ∇·u at machine precision after every step; double shear layer (Bell, Colella & Glaz 1989), qualitative vs. literature.
 
-### M8 – Curvilinear structured grids
-- **Goal:** FVM on general hexahedra: face vectors, volumes, physical boundary conditions.
-- **Theory:** face normals and areas from node coordinates; cell volume (tetrahedral decomposition or divergence theorem); geometric conservation law and freestream preservation; slip wall; farfield via Riemann invariants / characteristic BCs.
+### 2D-4 – Boundary conditions
+- **Goal:** flows in channels and boxes, not only periodic domains.
+- **Theory:** slip wall (zero normal velocity, ∂p/∂n = 0); inflow (prescribed velocity); outflow (zero gradient for velocity, reference pressure); compatibility: total inflow = total outflow; how boundary conditions enter the Poisson equation.
 - **Steps:**
-  1. Generate a 2D grid with `gmsh` (transfinite), read it with `meshio` and sort to (i, j).
-  2. Compute metrics, freestream test.
-  3. Wall and farfield boundary conditions, extension to 3D.
-- **Validation:** freestream on a distorted grid is preserved exactly (residual ≈ 0); supersonic ramp (oblique shock vs. θ-β-M relation); subsonic channel with bump (entropy error → 0 under refinement).
+  1. Boundary-condition objects per side (periodic, slip wall, inflow, outflow).
+  2. Channel with uniform inflow.
+- **Validation:** uniform channel flow stays uniform; global mass balance to machine precision; Kelvin-Helmholtz shear layer in a channel (qualitative).
 
-### M9 – 3D application and GPU optimisation
-- **Goal:** a realistic 3D case runs fast enough to vary it interactively.
-- **Theory:** kernel fusion; profiling with `rocprofv3`; convergence to steady state (residual history, local time stepping).
+### 2D-5 – Optional: viscous term (Navier-Stokes)
+- **Goal:** extend to simple viscous flows.
+- **Theory:** ν∇²u on the MAC grid; explicit diffusion limit Δt ≤ Δx²/(4ν); Reynolds number.
+- **Validation:** lid-driven cavity at Re = 100 and 1000 vs. Ghia, Ghia & Shin (1982); decaying Taylor-Green vortex (exact exponential decay).
+
+### 2D-6 – Optional: obstacles as blocked cells
+- **Goal:** flow around simple bodies without a body-fitted mesh.
+- **Theory:** masked (blocked) cells with zero normal velocity on their faces; staircase geometry and its error.
+- **Validation:** flow around a square in a channel (qualitative); with 2D-5, vortex shedding behind a square (Strouhal number vs. literature).
+
+### 3D-1 – 3D MAC grid, operators, Poisson solver
+- **Goal:** extend data layout and operators to 3D.
+- **Theory:** seven-point Laplacian; memory and solver cost in 3D (direct solvers become too expensive, CG with preconditioner or FFT; optional multigrid via `pyamg`).
 - **Steps:**
-  1. Profile; write the most expensive steps (reconstruction + Riemann flux) as custom kernels.
-  2. Compute a 3D channel with bump or an extruded ramp.
-  3. Optional outlook: ONERA M6 wing with an external multiblock grid.
-- **Validation:** mid-plane of the 3D channel matches the 2D solution from M8; residuals drop by at least 6 orders of magnitude.
+  1. `Grid3D`, arrays `u`, `v`, `w`, `p`; operators written dimension-generic where possible.
+  2. Poisson solve with preconditioned CG and FFT.
+- **Validation:** manufactured solution, order ≈ 2; solver timing for 32³ … 128³.
 
-### M10 – Outlook: meshes from STEP geometry
-- **Goal:** mesh CAD geometry (STEP) with a library and compute on it, without a custom mesh generator.
-- **Tools:** `gmsh` with the OpenCASCADE kernel reads STEP directly (`gmsh.model.occ.importShapes`); `meshio` passes the mesh to EulerCore.
-- **Consequence for grid design:** a single (i, j, k) block only fits simple geometries. Two paths for CAD:
-  1. **Multiblock structured:** decompose the geometry in gmsh into six-sided volumes, mesh each transfinitely. Each block stays an array `U[5, ni, nj, nk]`; blocks exchange ghost cells at interfaces. All kernels from M1–M9 stay usable; block decomposition is manual work in gmsh.
-  2. **Unstructured FVM:** gmsh meshes STEP automatically (tets, prisms, hexes). The solver works with face lists (owner/neighbour as in OpenFOAM) and gather/scatter instead of slicing; GPU needs scatter-add (`cupyx.scatter_add` / `torch.index_add_`); MUSCL becomes gradient-based (Green-Gauss or least squares).
-- **Design rules from now on:** `flux(UL, UR, n)` independent of indexing; metrics as arrays of face normals, areas and volumes; grid encapsulated in a `Grid` object.
-- **Recommendation:** multiblock first with a simple STEP geometry (wedge or channel with bump), then optionally M11 unstructured.
-- **Validation:** ramp or bump from STEP gives the same solution as the scripted gmsh grid from M8; a multiblock run is identical to a single-block run on the same grid.
+### 3D-2 – 3D solver and validation
+- **Goal:** the complete 3D incompressible Euler solver.
+- **Steps:**
+  1. Convective term and projection in 3D.
+  2. Output as `.vts` for ParaView (`pyvista`).
+- **Validation:** ABC flow (Arnold-Beltrami-Childress, steady Euler solution); 3D Taylor-Green vortex (Brachet et al. 1983): kinetic energy conserved by the central scheme until the grid can no longer resolve the cascade.
+
+### 3D-3 – Performance and optional GPU
+- **Goal:** larger 3D grids in reasonable time.
+- **Theory:** where the time goes (Poisson solve dominates); vectorisation; GPU: CuPy or PyTorch in WSL2 with ROCm 7.2.1, CG or FFT on the GPU; float32 vs. float64.
+- **Validation:** GPU result = CPU result (float64, deviation < 1e-12); speed-up table vs. grid size.
+
+## Outlook (not planned yet)
+
+- Compressible Euler equations (shock tube, Riemann solvers, MUSCL; the earlier compressible plan).
+- Curvilinear and multiblock grids, meshes from STEP geometry via gmsh/OpenCASCADE.
 
 ## Environment
 
 - Windows 11, VS Code with the WSL extension; Python and Claude Code run in WSL2 (Ubuntu 24.04).
-- Python 3.12; numpy, scipy, matplotlib, pytest, pyvista, meshio, gmsh; from M5 cupy or torch.
-- GPU: ROCm 7.2.1 in WSL2 (RX 9070 XT officially supported, PyTorch 2.9.1 official). Native Windows offers PyTorch only.
-- ParaView on Windows opens `.vts` files via `\\wsl$\`.
+- Python 3.12; numpy, scipy, matplotlib, pytest; pyvista for 3D output (ParaView); later optionally cupy or torch.
 
 ## Validation cases
 
-| Case | Milestone | Reference | Checks |
+| Case | Step | Reference | Checks |
 | --- | --- | --- | --- |
-| Gaussian / square pulse | M1 | exact (shifted initial state) | order of convergence, diffusion/dispersion |
-| Sod shock tube | M2, M4 | exact Riemann solver | shock, contact, rarefaction |
-| Toro tests 1–5 | M3 | exact Riemann solver | robustness, entropy fix, near vacuum |
-| Shu-Osher | M4 | high-resolution reference | fine structures behind a shock |
-| Isentropic vortex | M6, M7 | exact (advected vortex) | order in 2D/3D |
-| 2D Riemann, Lax-Liu config. 3 | M6 | literature figures | multi-dimensional wave interaction |
-| Spherical explosion | M7 | 1D radial computation | 3D symmetry |
-| Freestream preservation | M8 | exact (residual = 0) | metrics, GCL |
-| Supersonic ramp | M8, M9 | θ-β-M relation | oblique shock, wall BC |
-| Subsonic bump | M8, M9 | entropy = const. | numerical dissipation, farfield |
+| Gaussian / square pulse | 1D-1 | exact (shifted initial state) | order, diffusion/dispersion, overshoots |
+| Burgers sine wave, Riemann problems | 1D-2 | characteristics, shock speed | nonlinear convection, conservation |
+| Manufactured Poisson solution | 1D-3, 2D-2, 3D-1 | exact | order 2, solver agreement |
+| 1D projection, pressure-driven pipe | 1D-4 | exact | projection, du/dt = −Δp/(ρL) |
+| Taylor-Green vortex (inviscid) | 2D-3 | steady exact solution | numerical dissipation, ∇·u = 0 |
+| Double shear layer | 2D-3 | Bell, Colella & Glaz (1989) | roll-up, robustness |
+| Uniform channel flow | 2D-4 | exact | boundary conditions, mass balance |
+| Lid-driven cavity (optional) | 2D-5 | Ghia, Ghia & Shin (1982) | viscous term |
+| ABC flow | 3D-2 | steady exact solution | 3D operators |
+| 3D Taylor-Green vortex | 3D-2 | Brachet et al. (1983) | kinetic energy behaviour |
 
 ## References
 
-- E. F. Toro, *Riemann Solvers and Numerical Methods for Fluid Dynamics*, 3rd ed., Springer, 2009
-- R. J. LeVeque, *Finite Volume Methods for Hyperbolic Problems*, Cambridge University Press, 2002
-- J. Blazek, *Computational Fluid Dynamics: Principles and Applications*, 3rd ed., Elsevier, 2015
-- C. Hirsch, *Numerical Computation of Internal and External Flows*, Vol. 1, 2nd ed., 2007
-- P. D. Lax, X.-D. Liu, SIAM J. Sci. Comput. 19(2), 1998 (2D Riemann problems)
+- J. H. Ferziger, M. Perić, R. L. Street, *Computational Methods for Fluid Dynamics*, 4th ed., Springer, 2020 (main reference: FVM, staggered grids, pressure solvers)
+- F. Moukalled, L. Mangani, M. Darwish, *The Finite Volume Method in Computational Fluid Dynamics*, Springer, 2016 (FVM with OpenFOAM perspective)
+- R. J. LeVeque, *Finite Volume Methods for Hyperbolic Problems*, Cambridge University Press, 2002 (advection, Burgers, limiters)
+- F. H. Harlow, J. E. Welch, Phys. Fluids 8, 1965 (MAC grid)
+- A. J. Chorin, Math. Comp. 22, 1968 (projection method)
+- J. B. Bell, P. Colella, H. M. Glaz, J. Comput. Phys. 85, 1989 (double shear layer)
+- U. Ghia, K. N. Ghia, C. T. Shin, J. Comput. Phys. 48, 1982 (lid-driven cavity)
+- M. E. Brachet et al., J. Fluid Mech. 130, 1983 (Taylor-Green vortex)
