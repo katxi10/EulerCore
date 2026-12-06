@@ -42,7 +42,7 @@ Beobachtungen:
 - **Upwind mit Euler ist genauer als mit RK3:** Der Zeitfehler von Euler kompensiert teilweise den Raumfehler, daher der Faktor (1 − ν). Bei ν = 1 ist das Ergebnis exakt (reine Verschiebung um eine Zelle, getestet). RK3 hat diese Kompensation nicht.
 - **Limiter kappen Extrema:** Am Maximum des Gaußpulses wird ψ = 0, die Ordnung sinkt dort lokal auf 1. Der Effekt nimmt mit N ab, deshalb nähert sich die L1-Ordnung erst langsam der 2.
 - **Rechteckpuls:** Zentral, QUICK und das unlimitierte MUSCL schwingen über (bis 1.35 bzw. −0.37 bei N = 100). Die TVD-Limiter bleiben in [0, 1] (getestet für Euler, RK2 und RK3), und superbee hält die Kanten am schärfsten.
-- **Konvergenzordnung bei Unstetigkeiten:** Für das Rechteck ist die L1-Ordnung bei allen Verfahren < 1 (ca. ½ für Upwind, ca. ⅔ für die Verfahren 2. Ordnung, ≈ 1 für superbee). Unstetigkeiten begrenzen die Ordnung.
+- **Konvergenzordnung bei Unstetigkeiten:** Für das Rechteck ist die L1-Ordnung bei allen Verfahren ≤ 1 (ca. ½ für Upwind, ca. ⅔ für die Verfahren 2. Ordnung, ≈ 1 für superbee). Unstetigkeiten begrenzen die Ordnung.
 
 ## SSP-Runge-Kutta
 
