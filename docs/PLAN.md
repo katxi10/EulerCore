@@ -37,7 +37,7 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 | 1D-1 | Linear advection | `dim-1d` | done |
 | 1D-2 | Inviscid Burgers equation | `dim-1d` | done |
 | 1D-3 | 1D Poisson solver | `dim-1d` | done |
-| 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | in progress |
+| 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | done |
 | 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
 | 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | open |
 | 2D-3 | Projection method (Chorin), periodic domain | `dim-2d` | open |
@@ -96,6 +96,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
   2. Project a non-uniform u* and check that the result is uniform and equal to the mean flux.
   3. Toy problem: pipe with prescribed pressure difference, du/dt = −Δp/(ρL).
 - **Validation:** projected u uniform to machine precision; u(t) matches the exact linear growth.
+- **Notes (done):** `src/eulercore/projection.py` (staggered `divergence`, `gradient`, `convection`, `project`, `solve_incompressible_1d`; flow BCs velocity / pressure / periodic mapped to Poisson BCs), `cases/projection_1d.py`, `tests/test_projection.py`. div(grad) equals the Poisson Laplacian to 1e-15; projected fields uniform and divergence-free to ~1e-14 (direct). Pu* is the mean (periodic), the trapezoidal mean minus Δt Δp/(ρL) (pressure | pressure) or the prescribed velocity. Pipe: U(t) exact to 1e-16, pressure linear. The initial projection must use homogeneous pressure values. Details in `docs/notes/1d4_projection.md`.
+- **1D phase complete:** all 1D validation tests pass; next is the pull request `dim-1d` → `main`, then `dim-2d` from `main`.
 
 ### 2D-1 – Staggered MAC grid and discrete operators
 - **Goal:** data layout and operators for 2D incompressible flow.
