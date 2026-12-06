@@ -4,7 +4,7 @@ All solver modules get their array library from here:
 
     from eulercore.backend import xp
 
-Until M5 only NumPy is available. The backend is chosen once at import time
+Only NumPy is available for now (GPU backends are an optional later step). The backend is chosen once at import time
 via the environment variable EULERCORE_BACKEND (default: "numpy").
 """
 
@@ -16,7 +16,7 @@ if BACKEND == "numpy":
     import numpy as xp
 else:
     raise ValueError(
-        f"Unknown backend {BACKEND!r}. Only 'numpy' is available until M5."
+        f"Unknown backend {BACKEND!r}. Only 'numpy' is available for now."
     )
 
 
