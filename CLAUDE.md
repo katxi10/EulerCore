@@ -10,7 +10,7 @@ EulerCore is a personal learning project: a 3D finite-volume solver for the comp
 
 - Explain in **German**; write code, comments, docstrings, commit messages and file names in **English**.
 - Work in small steps. Before writing code, explain the theory behind the step (equations, why the method works, what can go wrong).
-- The owner writes the core algorithms (fluxes, Riemann solvers, reconstruction, time integration) themselves. Claude explains, reviews, points out bugs, writes tests and helper code (plotting, I/O, setup). Only write a core algorithm in full when explicitly asked.
+- The owner writes the core algorithms (fluxes, Riemann solvers, reconstruction, time integration) themselves, with the close help of Claude. Claude explains, reviews, points out bugs, writes tests and helper code (plotting, I/O, setup). Only write a core algorithm in full when explicitly asked.
 - Technical terms and prior CFD knowledge can be assumed; no need to explain basics like CFL or conservation form from scratch, but connect them to the code.
 
 ## Current milestone
