@@ -26,6 +26,7 @@ from eulercore.analysis import l1_error, observed_order  # noqa: E402
 from eulercore.backend import to_numpy  # noqa: E402
 from eulercore.grid import Grid1D  # noqa: E402
 from eulercore.initial_conditions import gaussian, square  # noqa: E402
+from eulercore.plotting import EXACT, SERIES, TEXT, TEXT_2, style_axes  # noqa: E402
 
 OUT = Path(__file__).resolve().parent.parent / "output" / "advection_1d"
 
@@ -38,11 +39,7 @@ SCHEMES = [
     ("MUSCL minmod", "muscl", "minmod", "ssprk3"),
     ("MUSCL van Leer", "muscl", "vanleer", "ssprk3"),
 ]
-COLORS = ["#257de0", "#f47230", "#00b894", "#f2a600", "#ee7fac"]
-TEXT = "#191919"
-TEXT_2 = "#666666"
-GRID = "#e5e5e5"
-EXACT = "#9c9c9c"
+COLORS = SERIES[:5]
 
 CFL = 0.5
 N_PROFILE = 100
@@ -60,17 +57,6 @@ def run(n, profile, scheme, limiter, integrator):
     phi0 = profile(g)
     phi, _ = solve_advection(phi0, g, 1.0, 1.0, CFL, scheme, limiter or "vanleer", integrator)
     return g, phi0, phi
-
-
-def style_axes(ax):
-    ax.grid(True, color=GRID, linewidth=0.8, linestyle="-")
-    ax.set_axisbelow(True)
-    for side in ("top", "right"):
-        ax.spines[side].set_visible(False)
-    for side in ("left", "bottom"):
-        ax.spines[side].set_color(TEXT_2)
-        ax.spines[side].set_linewidth(0.8)
-    ax.tick_params(colors=TEXT_2, labelcolor=TEXT)
 
 
 def plot_profiles():

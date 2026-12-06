@@ -30,4 +30,20 @@ def fill_periodic(phi, grid):
     return phi
 
 
-__all__ = ["fill_periodic"]
+def fill_transmissive(phi, grid):
+    """Transmissive (zero-gradient) boundary: ghosts copy the adjacent interior cell.
+
+    Waves leave the domain without (much) reflection; adequate as long as the
+    solution near the boundary is nearly constant.
+    """
+    ng, n = grid.n_ghost, grid.n
+    if ng == 0:
+        return phi
+    phi[..., :ng] = phi[..., ng : ng + 1]
+    phi[..., ng + n :] = phi[..., ng + n - 1 : ng + n]
+    return phi
+
+
+BOUNDARY_CONDITIONS = {"periodic": fill_periodic, "transmissive": fill_transmissive}
+
+__all__ = ["fill_periodic", "fill_transmissive", "BOUNDARY_CONDITIONS"]

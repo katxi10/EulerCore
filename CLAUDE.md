@@ -15,7 +15,7 @@ EulerCore is a personal learning project: a finite-volume solver for the incompr
 
 ## Current step
 
-**1D-2 – Inviscid Burgers equation** on branch `dim-1d` (see `docs/PLAN.md`). Update this line when a step is finished.
+**1D-3 – 1D Poisson solver** on branch `dim-1d` (see `docs/PLAN.md`). Update this line when a step is finished.
 
 ## Environment
 

@@ -35,8 +35,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 | --- | --- | --- | --- |
 | 1D-0 | Setup, package skeleton, 1D grid | `dim-1d` | done |
 | 1D-1 | Linear advection | `dim-1d` | done |
-| 1D-2 | Inviscid Burgers equation | `dim-1d` | in progress |
-| 1D-3 | 1D Poisson solver | `dim-1d` | open |
+| 1D-2 | Inviscid Burgers equation | `dim-1d` | done |
+| 1D-3 | 1D Poisson solver | `dim-1d` | in progress |
 | 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | open |
 | 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
 | 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | open |
@@ -76,6 +76,7 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
   1. Conservative flux u²/2 with an upwind-type face flux.
   2. Sine wave until and after breaking; Riemann problems (shock, rarefaction).
 - **Validation:** before breaking: exact solution from characteristics (order ≈ 1 / 2); shock speed = (uL + uR)/2.
+- **Notes (done):** `cases/burgers_1d.py`, `tests/test_burgers.py`. Fluxes: Godunov, Rusanov, Roe/Murman (no entropy fix, shown to keep an expansion shock). Exact cell averages also after breaking (`burgers_exact.py`); u0 = 0.5 + sin(2πx) so the shock moves. Orders before breaking: 0.99 (1st order), 1.93 (minmod), 2.05 (van Leer). With shocks only L1 bounds, since the observed order scatters with the sub-cell shock position. Non-conservative form gives a wrong, grid-independent shock speed. Shared FV right-hand side in `fv.py`. Details in `docs/notes/1d2_burgers.md`.
 
 ### 1D-3 – 1D Poisson solver
 - **Goal:** solve d²p/dx² = f, the core of every incompressible solver.

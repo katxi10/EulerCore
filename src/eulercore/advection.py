@@ -2,14 +2,13 @@
 
     dphi_i/dt = -(F[i+1/2] - F[i-1/2]) / dx,   F = upwind_flux(phiL, phiR, a)
 
-with face states from eulercore.reconstruction.
+with face states from eulercore.reconstruction (see eulercore.fv).
 """
 
 import math
 
-from eulercore.backend import xp
 from eulercore.boundary import fill_periodic
-from eulercore.reconstruction import reconstruct
+from eulercore.fv import fv_rhs
 from eulercore.timestepping import INTEGRATORS
 
 
@@ -24,12 +23,7 @@ def advection_rhs(phi, grid, a, scheme="muscl", limiter="vanleer", bc=fill_perio
     Fills the ghost cells of `phi` in place via `bc`, returns an array of the
     shape of `phi` with zeros in the ghost cells.
     """
-    bc(phi, grid)
-    phiL, phiR = reconstruct(phi, grid, scheme, limiter)
-    F = upwind_flux(phiL, phiR, a)
-    dphi = xp.zeros_like(phi)
-    dphi[..., grid.interior] = -(F[..., 1:] - F[..., :-1]) / grid.dx
-    return dphi
+    return fv_rhs(phi, grid, lambda phiL, phiR: upwind_flux(phiL, phiR, a), scheme, limiter, bc)
 
 
 def solve_advection(
