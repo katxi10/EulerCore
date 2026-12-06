@@ -92,4 +92,70 @@ class Grid1D:
         )
 
 
-__all__ = ["Grid1D"]
+class Grid2D:
+    """Uniform 2D grid for the staggered (MAC) arrangement, built from two Grid1D.
+
+    Array shapes incl. n_ghost ghost layers on every side (g = n_ghost):
+
+        p (cells)    (nx + 2g,     ny + 2g)        p[i, j] at (x_centres[i], y_centres[j])
+        u (x-faces)  (nx + 2g + 1, ny + 2g)        u[i, j] at (x_faces[i],   y_centres[j])
+        v (y-faces)  (nx + 2g,     ny + 2g + 1)    v[i, j] at (x_centres[i], y_faces[j])
+
+    u[i, j] is the LEFT face of cell (i, j), v[i, j] its BOTTOM face, as in 1D.
+    The interior slices (tuples, use as a[grid.p_interior]) include the
+    boundary faces for u and v.
+
+    Parameters
+    ----------
+    x_min, x_max, nx, y_min, y_max, ny : domain and number of interior cells
+    n_ghost : ghost layers on each side (default 2)
+    """
+
+    def __init__(self, x_min, x_max, nx, y_min, y_max, ny, n_ghost=2):
+        self.x = Grid1D(x_min, x_max, nx, n_ghost)
+        self.y = Grid1D(y_min, y_max, ny, n_ghost)
+        self.n_ghost = self.x.n_ghost
+        self.nx, self.ny = self.x.n, self.y.n
+        self.dx, self.dy = self.x.dx, self.y.dx
+        g = self.n_ghost
+        self.p_shape = (self.x.n_total, self.y.n_total)
+        self.u_shape = (self.x.n_total + 1, self.y.n_total)
+        self.v_shape = (self.x.n_total, self.y.n_total + 1)
+        self.p_interior = (slice(g, g + self.nx), slice(g, g + self.ny))
+        self.u_interior = (slice(g, g + self.nx + 1), slice(g, g + self.ny))
+        self.v_interior = (slice(g, g + self.nx), slice(g, g + self.ny + 1))
+        self.cell_volume = self.dx * self.dy
+
+    # --- coordinates (all incl. ghosts, indexing "ij") ---
+
+    def p_coords(self):
+        """(X, Y) of the cell centres, shape p_shape."""
+        return xp.meshgrid(self.x.x_centres, self.y.x_centres, indexing="ij")
+
+    def u_coords(self):
+        """(X, Y) of the x-face centres, shape u_shape."""
+        return xp.meshgrid(self.x.x_faces, self.y.x_centres, indexing="ij")
+
+    def v_coords(self):
+        """(X, Y) of the y-face centres, shape v_shape."""
+        return xp.meshgrid(self.x.x_centres, self.y.x_faces, indexing="ij")
+
+    # --- allocation ---
+
+    def zeros_p(self, dtype=None):
+        return xp.zeros(self.p_shape, dtype=dtype or xp.float64)
+
+    def zeros_u(self, dtype=None):
+        return xp.zeros(self.u_shape, dtype=dtype or xp.float64)
+
+    def zeros_v(self, dtype=None):
+        return xp.zeros(self.v_shape, dtype=dtype or xp.float64)
+
+    def __repr__(self):
+        return (
+            f"Grid2D(x=[{self.x.x_min}, {self.x.x_max}] nx={self.nx}, "
+            f"y=[{self.y.x_min}, {self.y.x_max}] ny={self.ny}, n_ghost={self.n_ghost})"
+        )
+
+
+__all__ = ["Grid1D", "Grid2D"]

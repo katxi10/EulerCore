@@ -38,8 +38,8 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
 | 1D-2 | Inviscid Burgers equation | `dim-1d` | done |
 | 1D-3 | 1D Poisson solver | `dim-1d` | done |
 | 1D-4 | 1D projection and incompressible toy problem | `dim-1d` | done |
-| 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | open |
-| 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | open |
+| 2D-1 | Staggered MAC grid and discrete operators | `dim-2d` | done |
+| 2D-2 | Pressure Poisson solver in 2D | `dim-2d` | in progress |
 | 2D-3 | Projection method (Chorin), periodic domain | `dim-2d` | open |
 | 2D-4 | Boundary conditions: slip walls, inflow, outflow | `dim-2d` | open |
 | 2D-5 | Optional: viscous term (Navier-Stokes) | `dim-2d` | open |
@@ -106,6 +106,7 @@ In 1D, incompressibility ∂u/∂x = 0 forces u to be constant in space: u = u(t
   1. `Grid2D`, arrays `u[nx+1, ny]`, `v[nx, ny+1]`, `p[nx, ny]` (plus ghost layers).
   2. `divergence`, `gradient`, `laplacian` as vectorised `xp` operations.
 - **Validation:** operators exact on linear fields, order 2 on smooth manufactured fields; div(grad) equals the Laplacian matrix to machine precision.
+- **Notes (done):** `Grid2D` in `grid.py` (two `Grid1D`, all arrays with ghost layers), operators in `mac2d.py`, `cases/mac_operators_2d.py`, `tests/test_mac2d.py`. D G = L = Kronecker sum of the 1D matrices to 1e-13; G = −Dᵀ; orders 2.00 up to N = 256. Periodic null space: 1 mode (MAC) vs. 4 (collocated, checkerboards). Details in `docs/notes/2d1_mac_grid.md`.
 
 ### 2D-2 – Pressure Poisson solver in 2D
 - **Goal:** fast and robust pressure solve.

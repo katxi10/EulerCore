@@ -15,7 +15,7 @@ EulerCore is a personal learning project: a finite-volume solver for the incompr
 
 ## Current step
 
-**1D phase complete** on branch `dim-1d`: pull request `dim-1d` → `main` pending; then **2D-1 – Staggered MAC grid and discrete operators** on branch `dim-2d` (see `docs/PLAN.md`). Update this line when a step is finished.
+**2D-2 – Pressure Poisson solver in 2D** on branch `dim-2d` (see `docs/PLAN.md`). Update this line when a step is finished.
 
 ## Environment
 
