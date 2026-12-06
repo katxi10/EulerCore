@@ -10,7 +10,7 @@ EulerCore is a personal learning project: a finite-volume solver for the incompr
 
 - Explain in **German**; write code, comments, docstrings, commit messages and file names in **English**.
 - Work in small steps. Before writing code, explain the theory behind the step (equations, why the method works, what can go wrong).
-- The owner writes the core algorithms (convective fluxes, Poisson solver, projection step, time integration) themselves, with the close help of Claude. Claude explains, reviews, points out bugs, writes tests and helper code (plotting, I/O, setup). Only write a core algorithm in full when explicitly asked.
+- Claude writes the code, including the core algorithms (convective fluxes, Poisson solver, projection step, time integration), tests and helper code. The owner steers, reviews and asks questions. Because the aim is understanding, explain the theory before each step and, after writing a core algorithm, walk through the key lines of the code and connect them to the equations.
 - Technical terms and prior CFD knowledge can be assumed; no need to explain basics like CFL or conservation form from scratch, but connect them to the code.
 
 ## Current step
