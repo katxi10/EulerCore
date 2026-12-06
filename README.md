@@ -66,4 +66,4 @@ EulerCore/
 
 ## Status
 
-Planning done, starting with M0.
+Planning done, starting with M0. The detailed work plan is in [docs/PLAN.md](docs/PLAN.md).
