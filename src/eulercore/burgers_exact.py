@@ -26,16 +26,16 @@ from eulercore.backend import to_numpy, xp
 from eulercore.boundary import fill_periodic
 
 
-# --- sine wave -----------------------------------------------------------------
-
-
+# =============================================================================
+# 1) Sine wave
+# =============================================================================
+# t_b = -1 / min u0' = 1 / (2 pi A) for u0 = A sin(2 pi x).
 def breaking_time(amplitude=1.0):
-    """t_b = -1 / min u0' = 1 / (2 pi A) for u0 = A sin(2 pi x)."""
     return 1.0 / (2.0 * np.pi * amplitude)
 
 
+# Root xi in [0, xi_max] of xi + t A sin(2 pi xi) = x for x in [0, 1/2] (bisection).
 def _xi_left_branch(x, t, A, n_iter=60):
-    """Root xi in [0, xi_max] of xi + t A sin(2 pi xi) = x for x in [0, 1/2] (bisection)."""
     c = 2.0 * np.pi * t * A
     # g'(xi) = 1 + c cos(2 pi xi) = 0  ->  maximum of g in (1/4, 1/2) once c > 1
     xi_max = np.arccos(-1.0 / c) / (2.0 * np.pi) if c > 1.0 else 0.5
@@ -49,14 +49,14 @@ def _xi_left_branch(x, t, A, n_iter=60):
     return 0.5 * (lo + hi)
 
 
+# G(xi) = U0(xi) + t u0(xi)^2 / 2 with int_{x(a)}^{x(b)} u dx = G(b) - G(a).
 def _antiderivative(xi, t, A):
-    """G(xi) = U0(xi) + t u0(xi)^2 / 2 with int_{x(a)}^{x(b)} u dx = G(b) - G(a)."""
     s = np.sin(2.0 * np.pi * xi)
     return -A * np.cos(2.0 * np.pi * xi) / (2.0 * np.pi) + 0.5 * t * (A * s) ** 2
 
 
+# G at physical positions x in [0, 1]; side = -1/+1 picks the branch at x = 1/2.
 def _G_at(x, t, A, side):
-    """G at physical positions x in [0, 1]; side = -1/+1 picks the branch at x = 1/2."""
     x = np.asarray(x, dtype=float)
     left = (x < 0.5) | ((x == 0.5) & (side < 0))
     # right half by symmetry: xi_R(x) = 1 - xi_L(1 - x)
@@ -65,8 +65,8 @@ def _G_at(x, t, A, side):
     return _antiderivative(xi, t, A)
 
 
+# int_a^b w dx of the zero-mean solution w for 0 <= a <= b <= 1 (split at the shock).
 def _integral_01(a, b, t, A):
-    """int_a^b w dx of the zero-mean solution w for 0 <= a <= b <= 1 (split at the shock)."""
     if t == 0.0:
         return (np.cos(2 * np.pi * a) - np.cos(2 * np.pi * b)) * A / (2 * np.pi)
     a1, b1 = a, np.minimum(b, 0.5)
@@ -76,14 +76,13 @@ def _integral_01(a, b, t, A):
     return left_part + right_part
 
 
+# Exact cell averages of the Burgers solution with u0 = mean + A sin(2 pi x) on [0, 1].
+#
+# Valid before and after breaking. Galilean invariance: u(x, t) = mean + w(x - mean*t, t)
+# with w the zero-mean solution, whose shock sits at x = 1/2; so the shock of u
+# moves with speed `mean`. Requires a grid on [0, 1]; ghost cells are filled
+# periodically.
 def sine_wave(grid, t, amplitude=1.0, mean=0.0):
-    """Exact cell averages of the Burgers solution with u0 = mean + A sin(2 pi x) on [0, 1].
-
-    Valid before and after breaking. Galilean invariance: u(x, t) = mean + w(x - mean*t, t)
-    with w the zero-mean solution, whose shock sits at x = 1/2; so the shock of u
-    moves with speed `mean`. Requires a grid on [0, 1]; ghost cells are filled
-    periodically.
-    """
     if grid.x_min != 0.0 or grid.x_max != 1.0:
         raise ValueError("sine_wave needs a grid on [0, 1]")
     xf = to_numpy(grid.x_faces[grid.interior_faces])
@@ -99,11 +98,11 @@ def sine_wave(grid, t, amplitude=1.0, mean=0.0):
     return fill_periodic(xp.asarray(u), grid)
 
 
-# --- Riemann problem -----------------------------------------------------------
-
-
+# =============================================================================
+# 2) Riemann problem
+# =============================================================================
+# Continuous P(eta) with P' = u(eta) of the self-similar Riemann solution.
 def _riemann_antiderivative(eta, uL, uR):
-    """Continuous P(eta) with P' = u(eta) of the self-similar Riemann solution."""
     if uL > uR:  # shock
         s = 0.5 * (uL + uR)
         return np.where(eta <= s, uL * eta, uL * s + uR * (eta - s))
@@ -116,8 +115,8 @@ def _riemann_antiderivative(eta, uL, uR):
     )
 
 
+# Exact cell averages of the Burgers Riemann problem (all cells incl. ghosts).
 def riemann(grid, uL, uR, x0, t):
-    """Exact cell averages of the Burgers Riemann problem (all cells incl. ghosts)."""
     xf = to_numpy(grid.x_faces)
     xl, xr = xf[:-1], xf[1:]
     if t == 0.0:
@@ -129,8 +128,8 @@ def riemann(grid, uL, uR, x0, t):
     return xp.asarray(u)
 
 
+# Rankine-Hugoniot speed s = [f]/[u] = (uL + uR)/2.
 def riemann_shock_speed(uL, uR):
-    """Rankine-Hugoniot speed s = [f]/[u] = (uL + uR)/2."""
     return 0.5 * (uL + uR)
 
 

@@ -6,6 +6,10 @@ import pytest
 from eulercore.backend import to_numpy, xp
 from eulercore.grid import Grid1D
 
+
+# =============================================================================
+# 1) Setup
+# =============================================================================
 GRIDS = [
     (0.0, 1.0, 10, 2),
     (-1.0, 3.0, 7, 1),
@@ -19,6 +23,9 @@ def grid(request):
     return Grid1D(*request.param)
 
 
+# =============================================================================
+# 2) Geometry
+# =============================================================================
 def test_sizes(grid):
     assert grid.n_total == grid.n + 2 * grid.n_ghost
     assert grid.x_centres.shape == (grid.n_total,)
@@ -79,6 +86,9 @@ def test_flux_difference_telescopes(grid):
     assert float(to_numpy(xp.sum(dF))) == pytest.approx(Fb[-1] - Fb[0], abs=1e-12)
 
 
+# =============================================================================
+# 3) Input checks
+# =============================================================================
 @pytest.mark.parametrize(
     "args",
     [(1.0, 1.0, 10), (1.0, 0.0, 10), (0.0, 1.0, 0), (0.0, 1.0, 2.5), (0.0, 1.0, 10, -1)],

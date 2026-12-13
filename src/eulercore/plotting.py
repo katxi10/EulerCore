@@ -4,6 +4,10 @@ Categorical colours in fixed slot order (validated palette); text and axes in
 neutral greys, never in series colours.
 """
 
+
+# =============================================================================
+# 1) Colours and line styles
+# =============================================================================
 SERIES = [
     "#257de0",  # 1 blue
     "#f47230",  # 2 orange
@@ -23,8 +27,11 @@ LINE = {"lw": 1.6, "solid_capstyle": "round"}
 MARKER = {"marker": "o", "ms": 6, "markeredgecolor": "white", "markeredgewidth": 1.2}
 
 
+# =============================================================================
+# 2) Axes helpers
+# =============================================================================
+# Recessive solid grid, no top/right spines, grey axes, dark tick labels.
 def style_axes(ax):
-    """Recessive solid grid, no top/right spines, grey axes, dark tick labels."""
     ax.grid(True, color=GRID, linewidth=0.8, linestyle="-")
     ax.set_axisbelow(True)
     for side in ("top", "right"):
@@ -35,13 +42,13 @@ def style_axes(ax):
     ax.tick_params(colors=TEXT_2, labelcolor=TEXT)
 
 
+# Exact solution as a thick light-grey line behind the numerical results.
 def plot_exact(ax, x, y, label="Exact"):
-    """Exact solution as a thick light-grey line behind the numerical results."""
     ax.plot(x, y, color=EXACT, lw=3.5, alpha=0.6, label=label, zorder=0, solid_capstyle="round")
 
 
+# Dashed reference line e = anchor * (n / n0)^-order, labelled at the right end.
 def add_reference_slope(ax, ns, anchor, order, text):
-    """Dashed reference line e = anchor * (n / n0)^-order, labelled at the right end."""
     ref = [anchor * (n / ns[0]) ** (-order) for n in ns]
     ax.loglog(ns, ref, color=TEXT_2, lw=0.9, ls=(0, (4, 3)))
     ax.annotate(text, (ns[-1], ref[-1]), xytext=(6, 0), textcoords="offset points",

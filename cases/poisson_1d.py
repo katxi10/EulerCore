@@ -38,22 +38,34 @@ from eulercore.plotting import (  # noqa: E402
 )
 from eulercore.poisson import PERIODIC, dirichlet, neumann, solve_poisson  # noqa: E402
 
+
+# =============================================================================
+# 1) Settings
+# =============================================================================
 OUT = Path(__file__).resolve().parent.parent / "output" / "poisson_1d"
 TOL = 1e-8
 
 
+# =============================================================================
+# 2) Manufactured solution
+# =============================================================================
 def p_exact(x):
     return np.sin(np.pi * x) + 0.5 * x + 0.2
 
 
+# Exact dp/dx (for the Neumann boundary values)
 def dp_exact(x):
     return np.pi * np.cos(np.pi * x) + 0.5
 
 
+# Right-hand side f = d^2p/dx^2
 def f_exact(x):
     return -np.pi**2 * np.sin(np.pi * x)
 
 
+# =============================================================================
+# 3) Boundary conditions and solvers
+# =============================================================================
 BCS = {
     "Dirichlet | Dirichlet": (dirichlet(p_exact(0.0)), dirichlet(p_exact(1.0))),
     "Neumann | Dirichlet": (neumann(dp_exact(0.0)), dirichlet(p_exact(1.0))),
@@ -69,10 +81,14 @@ SOLVERS = {
 }
 
 
+# =============================================================================
+# 4) Helper functions
+# =============================================================================
 def interior(g, a):
     return to_numpy(a)[g.interior]
 
 
+# L1 error against the exact solution; singular problems are compared up to a constant
 def l1_error(g, p, singular):
     x = interior(g, g.x_centres)
     e = interior(g, p) - p_exact(x)
@@ -81,6 +97,9 @@ def l1_error(g, p, singular):
     return np.abs(e).sum() * g.dx
 
 
+# =============================================================================
+# 5) Plots and studies
+# =============================================================================
 def plot_solutions():
     n = 16
     fig, axes = plt.subplots(1, 4, figsize=(14, 3.8), sharey=True, constrained_layout=True)
@@ -105,6 +124,7 @@ def plot_solutions():
     plt.close(fig)
 
 
+# L1 error vs N with the direct solver -> convergence.png/.csv
 def convergence_study():
     ns = [16, 32, 64, 128, 256, 512]
     errors = {}
@@ -151,6 +171,7 @@ def convergence_study():
     plt.close(fig)
 
 
+# Iterations to a 1e-8 residual vs N for all iterative solvers -> iterations.png/.csv
 def iteration_study():
     ns_for = {"jacobi": [16, 32, 64, 128], "gs": [16, 32, 64, 128],
               "sor": [16, 32, 64, 128, 256, 512], "cg": [16, 32, 64, 128, 256, 512]}
@@ -188,6 +209,7 @@ def iteration_study():
     plt.close(fig)
 
 
+# Residual history of all iterative solvers for N = 64 -> residuals.png
 def residual_history():
     n = 64
     g = Grid1D(0.0, 1.0, n, n_ghost=1)
@@ -206,14 +228,34 @@ def residual_history():
     plt.close(fig)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    plot_solutions()
-    convergence_study()
-    iteration_study()
-    residual_history()
-    print(f"\nFigures and tables written to {OUT}")
-
-
+# =============================================================================
+# 6) Run
+# =============================================================================
 if __name__ == "__main__":
-    main()
+    # Create output folder
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    # =========================================================================
+    # 1) Solutions for all boundary conditions
+    # =========================================================================
+    plot_solutions()
+
+
+    # =========================================================================
+    # 2) Convergence study (discretisation error)
+    # =========================================================================
+    convergence_study()
+
+
+    # =========================================================================
+    # 3) Iteration counts of the solvers
+    # =========================================================================
+    iteration_study()
+
+
+    # =========================================================================
+    # 4) Residual history
+    # =========================================================================
+    residual_history()
+
+    print(f"\nFigures and tables written to {OUT}")

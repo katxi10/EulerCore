@@ -23,26 +23,25 @@ from eulercore.boundary import fill_periodic
 from eulercore.poisson import assemble_laplacian as assemble_laplacian_1d
 from eulercore.poisson import fill_ghosts as fill_ghosts_1d
 
-# --- ghost cells -----------------------------------------------------------------
 
-
+# =============================================================================
+# 1) Ghost cells
+# =============================================================================
+# Fill the ghost cells of a cell array in place: x-direction first, then y.
+#
+# Uses the 1D reflections of poisson.fill_ghosts along each axis (the x pass
+# works on the transposed view). Corner ghosts are not used by the operators.
 def fill_ghosts_p(p, grid, bc):
-    """Fill the ghost cells of a cell array in place: x-direction first, then y.
-
-    Uses the 1D reflections of poisson.fill_ghosts along each axis (the x pass
-    works on the transposed view). Corner ghosts are not used by the operators.
-    """
     bc_x, bc_y = bc
     fill_ghosts_1d(p.T, grid.x, bc_x)
     fill_ghosts_1d(p, grid.y, bc_y)
     return p
 
 
+# Periodic ghost values (and duplicate boundary faces) for u and v, in place.
+#
+# u: faces in x (u[g + nx] = u[g]), cells in y.  v: cells in x, faces in y.
 def fill_periodic_uv(u, v, grid):
-    """Periodic ghost values (and duplicate boundary faces) for u and v, in place.
-
-    u: faces in x (u[g + nx] = u[g]), cells in y.  v: cells in x, faces in y.
-    """
     g, nx, ny = grid.n_ghost, grid.nx, grid.ny
     if nx < g + 1 or ny < g + 1:
         raise ValueError("periodic face fill needs nx, ny >= n_ghost + 1")
@@ -55,11 +54,11 @@ def fill_periodic_uv(u, v, grid):
     return u, v
 
 
-# --- operators ----------------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Operators
+# =============================================================================
+# Cell divergence of the face field (u, v); cell array with zero ghosts.
 def divergence(u, v, grid):
-    """Cell divergence of the face field (u, v); cell array with zero ghosts."""
     g, nx, ny = grid.n_ghost, grid.nx, grid.ny
     div = grid.zeros_p()
     div[grid.p_interior] = (u[g + 1 : g + nx + 1, g : g + ny] - u[g : g + nx, g : g + ny]) / grid.dx + (
@@ -68,11 +67,10 @@ def divergence(u, v, grid):
     return div
 
 
+# Face gradient of a cell field on all interior faces (incl. boundary faces).
+#
+# Returns (gx, gy) with shapes u_shape, v_shape and zeros in the ghost faces.
 def gradient(p, grid, bc=None):
-    """Face gradient of a cell field on all interior faces (incl. boundary faces).
-
-    Returns (gx, gy) with shapes u_shape, v_shape and zeros in the ghost faces.
-    """
     if bc is not None:
         fill_ghosts_p(p, grid, bc)
     g, nx, ny = grid.n_ghost, grid.nx, grid.ny
@@ -83,8 +81,8 @@ def gradient(p, grid, bc=None):
     return gx, gy
 
 
+# Five-point Laplacian of a cell field; cell array with zero ghosts.
 def laplacian(p, grid, bc=None):
-    """Five-point Laplacian of a cell field; cell array with zero ghosts."""
     if bc is not None:
         fill_ghosts_p(p, grid, bc)
     g, nx, ny = grid.n_ghost, grid.nx, grid.ny
@@ -97,12 +95,11 @@ def laplacian(p, grid, bc=None):
     return lap
 
 
+# Sparse matrix of the homogeneous five-point Laplacian on the nx*ny interior cells.
+#
+# Kronecker sum of the 1D matrices; unknowns ordered like p[interior].ravel()
+# (C order: index i * ny + j).
 def assemble_laplacian(grid, bc):
-    """Sparse matrix of the homogeneous five-point Laplacian on the nx*ny interior cells.
-
-    Kronecker sum of the 1D matrices; unknowns ordered like p[interior].ravel()
-    (C order: index i * ny + j).
-    """
     Lx = assemble_laplacian_1d(grid.x, bc[0])
     Ly = assemble_laplacian_1d(grid.y, bc[1])
     return (sp.kron(Lx, sp.identity(grid.ny)) + sp.kron(sp.identity(grid.nx), Ly)).tocsr()

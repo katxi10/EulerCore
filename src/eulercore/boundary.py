@@ -5,20 +5,17 @@ needs special cases at the boundary.
 """
 
 
+# Periodic boundary in x: copy the last/first interior cells into the ghosts.
+#
+# Parameters:
+#   phi : array, shape (..., grid.n_total)
+#       Cell array including ghost cells; modified in place.
+#   grid : Grid1D
+#       Requires grid.n >= grid.n_ghost.
+#
+# Returns:
+#   phi : the same array (for chaining).
 def fill_periodic(phi, grid):
-    """Periodic boundary in x: copy the last/first interior cells into the ghosts.
-
-    Parameters
-    ----------
-    phi : array, shape (..., grid.n_total)
-        Cell array including ghost cells; modified in place.
-    grid : Grid1D
-        Requires grid.n >= grid.n_ghost.
-
-    Returns
-    -------
-    phi : the same array (for chaining).
-    """
     ng, n = grid.n_ghost, grid.n
     if ng == 0:
         return phi
@@ -30,12 +27,11 @@ def fill_periodic(phi, grid):
     return phi
 
 
+# Transmissive (zero-gradient) boundary: ghosts copy the adjacent interior cell.
+#
+# Waves leave the domain without (much) reflection; adequate as long as the
+# solution near the boundary is nearly constant.
 def fill_transmissive(phi, grid):
-    """Transmissive (zero-gradient) boundary: ghosts copy the adjacent interior cell.
-
-    Waves leave the domain without (much) reflection; adequate as long as the
-    solution near the boundary is nearly constant.
-    """
     ng, n = grid.n_ghost, grid.n
     if ng == 0:
         return phi

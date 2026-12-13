@@ -41,17 +41,16 @@ import scipy.sparse.linalg as spla
 
 from eulercore.backend import to_numpy, xp
 
-# --- boundary conditions -------------------------------------------------------
 
-
+# =============================================================================
+# 1) Boundary conditions
+# =============================================================================
+# Boundary condition for one side: kind in {"dirichlet", "neumann", "periodic"}.
+#
+# value: p at the face (dirichlet) or dp/dx at the face (neumann; the
+# x-derivative, not the outward normal derivative).
 @dataclass(frozen=True)
 class PoissonBC:
-    """Boundary condition for one side: kind in {"dirichlet", "neumann", "periodic"}.
-
-    value: p at the face (dirichlet) or dp/dx at the face (neumann; the
-    x-derivative, not the outward normal derivative).
-    """
-
     kind: str
     value: float = 0.0
 
@@ -60,6 +59,7 @@ class PoissonBC:
             raise ValueError(f"unknown boundary kind {self.kind!r}")
 
 
+# Short constructors: dirichlet(value) prescribes p, neumann(value) prescribes dp/dx
 def dirichlet(value=0.0):
     return PoissonBC("dirichlet", value)
 
@@ -71,6 +71,7 @@ def neumann(value=0.0):
 PERIODIC = (PoissonBC("periodic"), PoissonBC("periodic"))
 
 
+# Check that bc is a (left, right) pair and periodic is set on both sides or none
 def _check_bc(bc):
     left, right = bc
     if (left.kind == "periodic") != (right.kind == "periodic"):
@@ -78,22 +79,22 @@ def _check_bc(bc):
     return left, right
 
 
+# True if constants are in the null space (no Dirichlet side).
 def is_singular(bc):
-    """True if constants are in the null space (no Dirichlet side)."""
     return all(side.kind != "dirichlet" for side in bc)
 
 
+# Same boundary kinds with value 0 (the bc of the matrix L_hom)
 def _homogeneous(bc):
     return tuple(PoissonBC(side.kind, 0.0) for side in bc)
 
 
+# Fill all ghost layers of p (in place) consistent with the boundary condition.
+#
+# Ghost layer k (k = 0 next to the boundary) is the reflection of interior
+# cell k across the boundary face, at distance s = (k + 1/2) dx:
+# dirichlet: 2g - p_k; neumann: p_k -/+ 2 s g (left/right).
 def fill_ghosts(p, grid, bc):
-    """Fill all ghost layers of p (in place) consistent with the boundary condition.
-
-    Ghost layer k (k = 0 next to the boundary) is the reflection of interior
-    cell k across the boundary face, at distance s = (k + 1/2) dx:
-    dirichlet: 2g - p_k; neumann: p_k -/+ 2 s g (left/right).
-    """
     left, right = _check_bc(bc)
     ng, n = grid.n_ghost, grid.n
     if ng == 0:
@@ -121,18 +122,18 @@ def fill_ghosts(p, grid, bc):
     return p
 
 
-# --- operator ----------------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Operator
+# =============================================================================
+# (L p)_i on the interior cells, shape (n,). Fills the ghost cells of p in place.
 def apply_laplacian(p, grid, bc):
-    """(L p)_i on the interior cells, shape (n,). Fills the ghost cells of p in place."""
     fill_ghosts(p, grid, bc)
     ng, n = grid.n_ghost, grid.n
     return (p[..., ng - 1 : ng + n - 1] - 2.0 * p[..., ng : ng + n] + p[..., ng + 1 : ng + n + 1]) / grid.dx**2
 
 
+# Diagonal of L_hom: -2/dx^2, boundary cells -3/dx^2 (dirichlet) or -1/dx^2 (neumann).
 def laplacian_diagonal(grid, bc):
-    """Diagonal of L_hom: -2/dx^2, boundary cells -3/dx^2 (dirichlet) or -1/dx^2 (neumann)."""
     left, right = _check_bc(bc)
     d = xp.full(grid.n, -2.0 / grid.dx**2)
     corr = {"dirichlet": -1.0, "neumann": 1.0, "periodic": 0.0}
@@ -141,8 +142,8 @@ def laplacian_diagonal(grid, bc):
     return d
 
 
+# Sparse matrix of L_hom on the n interior cells (scipy CSR, host).
 def assemble_laplacian(grid, bc):
-    """Sparse matrix of L_hom on the n interior cells (scipy CSR, host)."""
     left, right = _check_bc(bc)
     n, h2 = grid.n, grid.dx**2
     diag = to_numpy(laplacian_diagonal(grid, bc))
@@ -157,14 +158,14 @@ def assemble_laplacian(grid, bc):
     return A.tocsr()
 
 
+# f - L_inhom(0) on the interior cells: moves the boundary values to the rhs.
 def lifted_rhs(f, grid, bc):
-    """f - L_inhom(0) on the interior cells: moves the boundary values to the rhs."""
     zero = grid.zeros()
     return f[..., grid.interior] - apply_laplacian(zero, grid, bc)
 
 
+# sum(f) dx - (g_R - g_L): must vanish for a pure Neumann/periodic problem.
 def compatibility_defect(f, grid, bc):
-    """sum(f) dx - (g_R - g_L): must vanish for a pure Neumann/periodic problem."""
     left, right = _check_bc(bc)
     total = float(to_numpy(xp.sum(f[..., grid.interior]))) * grid.dx
     if left.kind == "periodic":
@@ -172,28 +173,27 @@ def compatibility_defect(f, grid, bc):
     return total - (right.value - left.value)
 
 
-# --- solvers -------------------------------------------------------------------------
-
-
+# =============================================================================
+# 3) Solvers
+# =============================================================================
+# p: full array incl. ghost cells; residuals: relative residual per iteration.
 @dataclass
 class PoissonResult:
-    """p: full array incl. ghost cells; residuals: relative residual per iteration."""
-
     p: object
     iterations: int = 0
     converged: bool = True
     residuals: list = field(default_factory=list)
 
 
+# Euclidean norm as a Python float
 def _norm(v):
     return float(to_numpy(xp.sqrt(xp.sum(v * v))))
 
 
+# Shared loop for Jacobi (one colour) and red-black GS/SOR (two colours).
+#
+# x <- x + omega * (b - L x) / D on the cells of each colour in turn.
 def _iterate_stationary(b, grid, bc_hom, colors, omega, tol, maxiter, x0):
-    """Shared loop for Jacobi (one colour) and red-black GS/SOR (two colours).
-
-    x <- x + omega * (b - L x) / D on the cells of each colour in turn.
-    """
     n = grid.n
     D = laplacian_diagonal(grid, bc_hom)
     p = grid.zeros()
@@ -217,12 +217,13 @@ def _iterate_stationary(b, grid, bc_hom, colors, omega, tol, maxiter, x0):
     return p, maxiter, False, residuals
 
 
+# Conjugate gradients for A x = c with A = -L_hom, c = -b (A is SPD / SPSD).
 def _cg(b, grid, bc_hom, tol, maxiter, x0, singular):
-    """Conjugate gradients for A x = c with A = -L_hom, c = -b (A is SPD / SPSD)."""
     p = grid.zeros()
     if x0 is not None:
         p[grid.interior] = x0
 
+        # Matrix-free product A v = -L_hom v on the interior cells
     def A(v):
         w = grid.zeros()
         w[grid.interior] = v
@@ -256,6 +257,7 @@ def _cg(b, grid, bc_hom, tol, maxiter, x0, singular):
     return p, maxiter, False, residuals
 
 
+# Sparse LU solve (host); singular problems pin cell 0 to fix the free constant
 def _direct(b, grid, bc_hom, singular):
     A = assemble_laplacian(grid, bc_hom).tolil()
     rhs = to_numpy(b).copy()
@@ -272,6 +274,27 @@ def _direct(b, grid, bc_hom, singular):
 METHODS = ("direct", "jacobi", "gs", "sor", "cg")
 
 
+# Solve d^2p/dx^2 = rhs with boundary conditions bc = (left, right).
+#
+# Parameters:
+#   rhs : array, shape (grid.n_total,)
+#       Right-hand side (cell values incl. ghosts; ghosts are ignored).
+#   grid : Grid1D
+#   bc : (PoissonBC, PoissonBC)
+#   method : one of METHODS
+#   tol : float
+#       Relative residual ||b - L p|| / ||b|| for the iterative methods.
+#   maxiter : int, default 100 * n^2 (stationary) or 10 * n (cg)
+#   omega : float
+#       Relaxation factor: jacobi default 1, sor default 2 / (1 + sin(pi / n)).
+#   x0 : array, shape (n,), optional initial guess (iterative methods).
+#   enforce_compatibility : bool
+#       For singular problems: subtract the mean of the compatibility defect
+#       from rhs instead of raising.
+#
+# Returns:
+#   PoissonResult with p (ghost cells filled with the inhomogeneous bc);
+#   singular problems are normalised to mean(p) = 0.
 def solve_poisson(
     rhs,
     grid,
@@ -284,30 +307,6 @@ def solve_poisson(
     enforce_compatibility=False,
     compat_tol=1e-10,
 ):
-    """Solve d^2p/dx^2 = rhs with boundary conditions bc = (left, right).
-
-    Parameters
-    ----------
-    rhs : array, shape (grid.n_total,)
-        Right-hand side (cell values incl. ghosts; ghosts are ignored).
-    grid : Grid1D
-    bc : (PoissonBC, PoissonBC)
-    method : one of METHODS
-    tol : float
-        Relative residual ||b - L p|| / ||b|| for the iterative methods.
-    maxiter : int, default 100 * n^2 (stationary) or 10 * n (cg)
-    omega : float
-        Relaxation factor: jacobi default 1, sor default 2 / (1 + sin(pi / n)).
-    x0 : array, shape (n,), optional initial guess (iterative methods).
-    enforce_compatibility : bool
-        For singular problems: subtract the mean of the compatibility defect
-        from rhs instead of raising.
-
-    Returns
-    -------
-    PoissonResult with p (ghost cells filled with the inhomogeneous bc);
-    singular problems are normalised to mean(p) = 0.
-    """
     if method not in METHODS:
         raise ValueError(f"unknown method {method!r}, choose from {METHODS}")
     bc = _check_bc(bc)

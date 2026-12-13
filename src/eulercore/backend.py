@@ -20,8 +20,8 @@ else:
     )
 
 
+# Return `a` as a NumPy array (for plotting, I/O and tests).
 def to_numpy(a):
-    """Return `a` as a NumPy array (for plotting, I/O and tests)."""
     import numpy as np
 
     return np.asarray(a)

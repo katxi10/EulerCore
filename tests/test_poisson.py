@@ -23,14 +23,19 @@ from eulercore.poisson import (
 )
 
 
+# =============================================================================
+# 1) Setup and helpers
+# =============================================================================
 def p_exact(x):
     return np.sin(np.pi * x) + 0.5 * x + 0.2
 
 
+# Exact dp/dx (for the Neumann boundary values)
 def dp_exact(x):
     return np.pi * np.cos(np.pi * x) + 0.5
 
 
+# Right-hand side f = d^2p/dx^2
 def f_exact(x):
     return -np.pi**2 * np.sin(np.pi * x)
 
@@ -45,14 +50,17 @@ ALL_KINDS = list(BCS.values()) + [PERIODIC]
 NONSINGULAR = ["dirichlet-dirichlet", "neumann-dirichlet", "dirichlet-neumann"]
 
 
+# Same boundary kinds with value 0
 def homogeneous(bc):
     return tuple(PoissonBC(s.kind, 0.0) for s in bc)
 
 
+# Interior cells as a NumPy array
 def interior_np(g, a):
     return to_numpy(a)[g.interior]
 
 
+# L1 and max error against the exact solution (up to a constant if singular)
 def errors(g, p, singular):
     x = interior_np(g, g.x_centres)
     e = interior_np(g, p) - p_exact(x)
@@ -61,9 +69,9 @@ def errors(g, p, singular):
     return np.abs(e).sum() * g.dx, np.abs(e).max()
 
 
-# --- ghost cells and operator ------------------------------------------------------
-
-
+# =============================================================================
+# 2) Ghost cells and operator
+# =============================================================================
 @pytest.mark.parametrize("ng", [1, 2, 3])
 @pytest.mark.parametrize(
     "bc", [(dirichlet(0.3), dirichlet(2.3)), (neumann(2.0), dirichlet(2.3)), (dirichlet(0.3), neumann(2.0))]
@@ -121,8 +129,9 @@ def test_dirichlet_boundary_truncation_error_is_order_one():
         assert Lp[0] == pytest.approx(1.5, rel=1e-8)
 
 
-# --- discretisation error (1D-3 validation) ----------------------------------------
-
+# =============================================================================
+# 3) Discretisation error (1D-3 validation)
+# =============================================================================
 NS = [16, 32, 64, 128, 256]
 
 
@@ -169,9 +178,9 @@ def test_returned_ghosts_satisfy_bc():
     assert 0.5 * (p[-1] + p[-2]) == pytest.approx(p_exact(1.0), rel=1e-12)
 
 
-# --- solvers ------------------------------------------------------------------------------
-
-
+# =============================================================================
+# 4) Solvers
+# =============================================================================
 @pytest.mark.parametrize("name", list(BCS))
 @pytest.mark.parametrize("method", ["jacobi", "gs", "sor", "cg"])
 def test_iterative_solvers_match_direct(name, method):
@@ -192,6 +201,7 @@ def test_zero_rhs_gives_linear_profile(method):
     np.testing.assert_allclose(interior_np(g, res.p), 1.0 + 2.0 * interior_np(g, g.x_centres), atol=1e-10)
 
 
+# Number of iterations of `method` to reach tol = 1e-8 on N = n cells
 def iterations(method, n, bc=None, **kw):
     g = Grid1D(0.0, 1.0, n, n_ghost=1)
     bc = bc or BCS["dirichlet-dirichlet"]
@@ -250,9 +260,9 @@ def test_plain_jacobi_periodic_depends_on_parity(n, converges):
     assert res.converged == converges
 
 
-# --- singular problems ----------------------------------------------------------------
-
-
+# =============================================================================
+# 5) Singular problems
+# =============================================================================
 @pytest.mark.parametrize("method", ["direct", "gs", "cg"])
 def test_singular_solution_has_zero_mean(method):
     g = Grid1D(0.0, 1.0, 32, n_ghost=1)
