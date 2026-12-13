@@ -22,31 +22,32 @@ minmod, vanleer, superbee, none (unlimited central slope, Fromm's scheme).
 
 from eulercore.backend import xp
 
-# --- slope limiters ----------------------------------------------------------
 
-
+# =============================================================================
+# 1) Slope limiters
+# =============================================================================
+# Smaller of the two slopes if they have the same sign, else 0.
 def minmod(dm, dp):
-    """Smaller of the two slopes if they have the same sign, else 0."""
     return xp.where(dm * dp > 0.0, xp.sign(dm) * xp.minimum(xp.abs(dm), xp.abs(dp)), 0.0)
 
 
+# Harmonic mean 2*dm*dp / (dm + dp) if same sign, else 0.
 def vanleer(dm, dp):
-    """Harmonic mean 2*dm*dp / (dm + dp) if same sign, else 0."""
     same_sign = dm * dp > 0.0
     # Safe denominator: xp.where evaluates both branches.
     denom = xp.where(same_sign, dm + dp, 1.0)
     return xp.where(same_sign, 2.0 * dm * dp / denom, 0.0)
 
 
+# Most compressive TVD limiter: max(minmod(2dm, dp), minmod(dm, 2dp)).
 def superbee(dm, dp):
-    """Most compressive TVD limiter: max(minmod(2dm, dp), minmod(dm, 2dp))."""
     adm, adp = xp.abs(dm), xp.abs(dp)
     s = xp.maximum(xp.minimum(2.0 * adm, adp), xp.minimum(adm, 2.0 * adp))
     return xp.where(dm * dp > 0.0, xp.sign(dm) * s, 0.0)
 
 
+# Central slope (dm + dp) / 2 without limiting (Fromm). Not TVD.
 def unlimited(dm, dp):
-    """Central slope (dm + dp) / 2 without limiting (Fromm). Not TVD."""
     return 0.5 * (dm + dp)
 
 
@@ -62,26 +63,23 @@ SCHEMES = ("upwind", "central", "quick", "muscl")
 _MIN_GHOSTS = {"upwind": 1, "central": 1, "quick": 2, "muscl": 2}
 
 
-# --- reconstruction ----------------------------------------------------------
-
-
+# =============================================================================
+# 2) Reconstruction
+# =============================================================================
+# Left and right states at the n + 1 interior faces.
+#
+# Parameters:
+#   phi : array, shape (..., grid.n_total)
+#       Cell averages with filled ghost cells.
+#   grid : Grid1D
+#   scheme : str
+#       One of SCHEMES.
+#   limiter : str
+#       Key of LIMITERS, only used by scheme="muscl".
+#
+# Returns:
+#   phiL, phiR : arrays, shape (..., grid.n + 1)
 def reconstruct(phi, grid, scheme="muscl", limiter="vanleer"):
-    """Left and right states at the n + 1 interior faces.
-
-    Parameters
-    ----------
-    phi : array, shape (..., grid.n_total)
-        Cell averages with filled ghost cells.
-    grid : Grid1D
-    scheme : str
-        One of SCHEMES.
-    limiter : str
-        Key of LIMITERS, only used by scheme="muscl".
-
-    Returns
-    -------
-    phiL, phiR : arrays, shape (..., grid.n + 1)
-    """
     if scheme not in _MIN_GHOSTS:
         raise ValueError(f"unknown scheme {scheme!r}, choose from {SCHEMES}")
     ng, n = grid.n_ghost, grid.n

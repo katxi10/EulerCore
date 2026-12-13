@@ -28,6 +28,10 @@ from eulercore.grid import Grid1D  # noqa: E402
 from eulercore.initial_conditions import gaussian, square  # noqa: E402
 from eulercore.plotting import EXACT, SERIES, TEXT, TEXT_2, style_axes  # noqa: E402
 
+
+# =============================================================================
+# 1) Settings
+# =============================================================================
 OUT = Path(__file__).resolve().parent.parent / "output" / "advection_1d"
 
 # (label, scheme, limiter, integrator); colour slots in fixed order.
@@ -52,6 +56,9 @@ PROFILES = {
 SMOOTH = ("Gaussian (σ = 0.1)", lambda g: gaussian(g, 0.5, 0.1))
 
 
+# =============================================================================
+# 2) Helper functions
+# =============================================================================
 def run(n, profile, scheme, limiter, integrator):
     g = Grid1D(0.0, 1.0, n)
     phi0 = profile(g)
@@ -59,6 +66,9 @@ def run(n, profile, scheme, limiter, integrator):
     return g, phi0, phi
 
 
+# =============================================================================
+# 3) Plots and studies
+# =============================================================================
 def plot_profiles():
     fig, axes = plt.subplots(1, 2, figsize=(11, 4.2), constrained_layout=True)
     for ax, (title, profile) in zip(axes, PROFILES.items()):
@@ -84,6 +94,7 @@ def plot_profiles():
     plt.close(fig)
 
 
+# L1 error vs N for all schemes on the smooth Gaussian -> convergence.png/.csv
 def convergence_study():
     title, profile = SMOOTH
     errors = {}
@@ -133,12 +144,22 @@ def convergence_study():
     plt.close(fig)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    plot_profiles()
-    convergence_study()
-    print(f"\nFigures and table written to {OUT}")
-
-
+# =============================================================================
+# 4) Run
+# =============================================================================
 if __name__ == "__main__":
-    main()
+    # Create output folder
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    # =========================================================================
+    # 1) Profiles of all schemes at N = 100
+    # =========================================================================
+    plot_profiles()
+
+
+    # =========================================================================
+    # 2) Convergence study on a smooth Gaussian
+    # =========================================================================
+    convergence_study()
+
+    print(f"\nFigures and table written to {OUT}")

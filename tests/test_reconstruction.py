@@ -8,12 +8,16 @@ from eulercore.boundary import fill_periodic
 from eulercore.grid import Grid1D
 from eulercore.reconstruction import LIMITERS, SCHEMES, reconstruct
 
+
+# =============================================================================
+# 1) Setup
+# =============================================================================
 TVD_LIMITERS = ["minmod", "vanleer", "superbee"]
 
 
-# --- periodic boundary -------------------------------------------------------
-
-
+# =============================================================================
+# 2) Periodic boundary
+# =============================================================================
 @pytest.mark.parametrize("ng", [1, 2, 3])
 def test_fill_periodic(ng):
     g = Grid1D(0.0, 1.0, 6, n_ghost=ng)
@@ -32,9 +36,9 @@ def test_fill_periodic_too_few_cells():
         fill_periodic(g.zeros(), g)
 
 
-# --- limiters ----------------------------------------------------------------
-
-
+# =============================================================================
+# 3) Limiters
+# =============================================================================
 @pytest.mark.parametrize("name", TVD_LIMITERS)
 def test_limiter_zero_at_extremum(name):
     dm = xp.asarray([1.0, -2.0, 0.0, 3.0])
@@ -70,9 +74,9 @@ def test_limiter_ordering_and_tvd_region():
     assert np.all(sb <= bound + 1e-15)
 
 
-# --- reconstruction ----------------------------------------------------------
-
-
+# =============================================================================
+# 4) Reconstruction
+# =============================================================================
 def linear_field(g, slope=2.5, offset=-0.7):
     # Cell average of a linear function = value at the centre.
     return offset + slope * g.x_centres

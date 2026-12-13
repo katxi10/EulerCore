@@ -11,19 +11,19 @@ boundedness) therefore carries over with the same limit.
 """
 
 
+# Forward Euler, first order.
 def euler_step(phi, dt, L):
-    """Forward Euler, first order."""
     return phi + dt * L(phi)
 
 
+# SSP-RK2 (Heun), second order.
 def ssp_rk2_step(phi, dt, L):
-    """SSP-RK2 (Heun), second order."""
     phi1 = phi + dt * L(phi)
     return 0.5 * phi + 0.5 * (phi1 + dt * L(phi1))
 
 
+# SSP-RK3 (Shu-Osher), third order.
 def ssp_rk3_step(phi, dt, L):
-    """SSP-RK3 (Shu-Osher), third order."""
     phi1 = phi + dt * L(phi)
     phi2 = 0.75 * phi + 0.25 * (phi1 + dt * L(phi1))
     return phi / 3.0 + 2.0 / 3.0 * (phi2 + dt * L(phi2))

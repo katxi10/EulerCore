@@ -35,6 +35,22 @@ EulerCore is a personal learning project: a finite-volume solver for the incompr
 - **Operators as functions:** `divergence`, `gradient`, `laplacian`, `convection` are separate, tested functions, reused by the time loop.
 - **Pressure solve behind one interface:** `solve_poisson(rhs, grid, bc)` so direct, CG and FFT solvers are interchangeable.
 
+## Code style (owner's preference, same as in their "Pore Network Model" project)
+
+- **Comments with `#`, not docstrings,** for functions and classes: a `#` block directly above `def`/`class` says what it does, its parameters (`# Parameters:`) and return values (`# Returns:`). The module docstring at the top of a file stays as the file header.
+- **Files are split into numbered chapters** with banners:
+
+  ```python
+  # =============================================================================
+  # 1) Boundary conditions
+  # =============================================================================
+  ```
+
+  Two blank lines before a banner, none after it.
+- **Validation cases** (`cases/`): chapters `Settings`, `Helper functions`, `Plots and studies`, `Run`. No `main()` function: the run steps sit directly under `if __name__ == "__main__":` as numbered (indented) chapters.
+- **Tests:** chapter `Setup and helpers` first, then one chapter per topic.
+- Short `#` comments above each logical block of code, as in the rest of the repository.
+
 ## Branches
 
 - One branch per dimension: `dim-1d`, `dim-2d`, `dim-3d`. Work for a dimension goes on its branch.

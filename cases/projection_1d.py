@@ -34,6 +34,10 @@ from eulercore.projection import (  # noqa: E402
     velocity,
 )
 
+
+# =============================================================================
+# 1) Settings
+# =============================================================================
 OUT = Path(__file__).resolve().parent.parent / "output" / "projection_1d"
 N = 32
 DT = 0.1
@@ -46,12 +50,18 @@ CASES = {
 }
 
 
+# =============================================================================
+# 2) Helper functions
+# =============================================================================
 def u_star_field(g):
     xf = to_numpy(g.x_faces[g.interior_faces])
     rng = np.random.default_rng(0)
     return xf, xp.asarray(1.0 + 0.5 * np.sin(2 * np.pi * xf) + 0.2 * rng.normal(size=xf.size))
 
 
+# =============================================================================
+# 3) Plots and studies
+# =============================================================================
 def plot_projection():
     g = Grid1D(0.0, 1.0, N, n_ghost=1)
     xf, u_star = u_star_field(g)
@@ -79,6 +89,7 @@ def plot_projection():
     plt.close(fig)
 
 
+# Print max |div u| after one projection for every boundary-condition set
 def divergence_table():
     g = Grid1D(0.0, 1.0, N, n_ghost=1)
     _, u_star = u_star_field(g)
@@ -92,6 +103,7 @@ def divergence_table():
         print(f"{title:52s}" + "".join(f"{v:11.2e}" for v in row))
 
 
+# Pressure-driven pipe: U(t) vs. the exact linear acceleration -> pipe.png
 def plot_pipe():
     L, rho, t_end, n_steps = 2.0, 1.2, 1.0, 10
     runs = [(1.0, 0.0), (0.5, 0.0), (0.0, 0.5)]
@@ -122,18 +134,33 @@ def plot_pipe():
     plt.close(fig)
 
 
-def main():
+# =============================================================================
+# 4) Run
+# =============================================================================
+if __name__ == "__main__":
+    # Create output folder
     OUT.mkdir(parents=True, exist_ok=True)
+
+    # =========================================================================
+    # 1) Projection of u* for all boundary conditions
+    # =========================================================================
     plot_projection()
     divergence_table()
+
+
+    # =========================================================================
+    # 2) Pressure-driven pipe
+    # =========================================================================
     plot_pipe()
+
+
+    # =========================================================================
+    # 3) Check: projected velocity = trapezoidal mean of u*
+    # =========================================================================
     g = Grid1D(0.0, 1.0, N, n_ghost=1)
     w = to_numpy(face_weights(g, CASES["Pressure | pressure (Δp = 0) → trapezoidal mean"]))
     _, u_star = u_star_field(g)
     print(f"\ntrapezoidal mean of u* = {(w * to_numpy(u_star)).sum():.12f}, "
           f"plain mean = {to_numpy(u_star)[:-1].mean():.12f}")
+
     print(f"\nFigures written to {OUT}")
-
-
-if __name__ == "__main__":
-    main()

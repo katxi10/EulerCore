@@ -12,20 +12,36 @@ from eulercore.fv import fv_rhs
 from eulercore.timestepping import INTEGRATORS
 
 
+# =============================================================================
+# 1) Numerical flux
+# =============================================================================
+# Exact Riemann flux of linear advection: a*phiL if a > 0, else a*phiR.
 def upwind_flux(phiL, phiR, a):
-    """Exact Riemann flux of linear advection: a*phiL if a > 0, else a*phiR."""
     return 0.5 * (a + abs(a)) * phiL + 0.5 * (a - abs(a)) * phiR
 
 
+# =============================================================================
+# 2) Semi-discrete right-hand side
+# =============================================================================
+# Semi-discrete right-hand side L(phi) = -(F[1:] - F[:-1]) / dx.
+#
+# Fills the ghost cells of `phi` in place via `bc`, returns an array of the
+# shape of `phi` with zeros in the ghost cells.
 def advection_rhs(phi, grid, a, scheme="muscl", limiter="vanleer", bc=fill_periodic):
-    """Semi-discrete right-hand side L(phi) = -(F[1:] - F[:-1]) / dx.
-
-    Fills the ghost cells of `phi` in place via `bc`, returns an array of the
-    shape of `phi` with zeros in the ghost cells.
-    """
     return fv_rhs(phi, grid, lambda phiL, phiR: upwind_flux(phiL, phiR, a), scheme, limiter, bc)
 
 
+# =============================================================================
+# 3) Time integration
+# =============================================================================
+# Advance phi0 from t = 0 to t_end with constant time step.
+#
+# The step is dt = t_end / n_steps with the smallest n_steps that keeps the
+# Courant number |a| dt / dx <= cfl, so t_end is reached exactly.
+#
+# Returns:
+#   phi : array, same shape as phi0 (ghost cells filled)
+#   n_steps : int
 def solve_advection(
     phi0,
     grid,
@@ -37,16 +53,6 @@ def solve_advection(
     integrator="ssprk3",
     bc=fill_periodic,
 ):
-    """Advance phi0 from t = 0 to t_end with constant time step.
-
-    The step is dt = t_end / n_steps with the smallest n_steps that keeps the
-    Courant number |a| dt / dx <= cfl, so t_end is reached exactly.
-
-    Returns
-    -------
-    phi : array, same shape as phi0 (ghost cells filled)
-    n_steps : int
-    """
     if a == 0.0 or t_end <= 0.0:
         return phi0.copy(), 0
     step = INTEGRATORS[integrator]
@@ -55,6 +61,7 @@ def solve_advection(
     n_steps = max(1, math.ceil(t_end / dt_max * (1.0 - 1e-12)))
     dt = t_end / n_steps
 
+    # Right-hand side as a function of phi only (what the integrators expect)
     def L(phi):
         return advection_rhs(phi, grid, a, scheme, limiter, bc)
 

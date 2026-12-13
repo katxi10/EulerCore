@@ -25,6 +25,10 @@ from eulercore.projection import (
     velocity,
 )
 
+
+# =============================================================================
+# 1) Setup and helpers
+# =============================================================================
 N = 32
 DT = 0.1
 RHO = 1.3
@@ -39,18 +43,20 @@ BCS = {
 }
 
 
+# Standard test grid with one ghost layer
 def grid():
     return Grid1D(0.0, 1.0, N, n_ghost=1)
 
 
+# Smooth face field plus noise: a non-solenoidal u* to project
 def random_u_star(g, seed=0):
     xf = to_numpy(g.x_faces[g.interior_faces])
     rng = np.random.default_rng(seed)
     return xp.asarray(1.0 + 0.5 * np.sin(2 * np.pi * xf) + 0.2 * rng.normal(size=xf.size))
 
 
+# Value of the projected (uniform) field, derived in docs/notes/1d4_projection.md.
 def expected_uniform_value(g, u_star, bc):
-    """Value of the projected (uniform) field, derived in docs/notes/1d4_projection.md."""
     us = to_numpy(u_star)
     left, right = bc
     if left.kind == "periodic":
@@ -64,9 +70,9 @@ def expected_uniform_value(g, u_star, bc):
     return (w * us).sum() / g.length - DT * (right.value - left.value) / (RHO * g.length)
 
 
-# --- operators ---------------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Operators
+# =============================================================================
 @pytest.mark.parametrize("name", list(BCS))
 def test_divergence_of_gradient_is_laplacian(name):
     # The discrete identity behind machine-precision divergence-free projections.
@@ -98,9 +104,9 @@ def test_periodic_convection_conserves_momentum():
     assert abs(total) < 1e-12
 
 
-# --- projection (1D-4 validation) -------------------------------------------------------
-
-
+# =============================================================================
+# 3) Projection (1D-4 validation)
+# =============================================================================
 @pytest.mark.parametrize("method", ["direct", "cg", "sor"])
 @pytest.mark.parametrize("name", list(BCS))
 def test_projection_is_uniform_and_divergence_free(name, method):
@@ -152,9 +158,9 @@ def test_input_shape_is_checked():
         project(xp.zeros(N), g, DT, PERIODIC)
 
 
-# --- pressure-driven pipe (1D-4 validation) ------------------------------------------------
-
-
+# =============================================================================
+# 4) Pressure-driven pipe (1D-4 validation)
+# =============================================================================
 # Absolute pressures ~1e5 with dp = 325: the solver tolerance acts on the pressure
 # level, the acceleration only sees the 300x smaller difference, so ~2.5 digits
 # are lost (use gauge pressure p - p_ref in practice).

@@ -31,13 +31,13 @@ from eulercore.backend import to_numpy, xp
 from eulercore.poisson import PERIODIC as POISSON_PERIODIC
 from eulercore.poisson import dirichlet, fill_ghosts, neumann, solve_poisson
 
-# --- boundary conditions -------------------------------------------------------
 
-
+# =============================================================================
+# 1) Boundary conditions
+# =============================================================================
+# kind in {"velocity", "pressure", "periodic"}; value: u or p on the boundary face.
 @dataclass(frozen=True)
 class FlowBC:
-    """kind in {"velocity", "pressure", "periodic"}; value: u or p on the boundary face."""
-
     kind: str
     value: float = 0.0
 
@@ -46,6 +46,7 @@ class FlowBC:
             raise ValueError(f"unknown flow boundary kind {self.kind!r}")
 
 
+# Short constructors: velocity(value) prescribes u on the boundary face, pressure(value) prescribes p
 def velocity(value=0.0):
     return FlowBC("velocity", value)
 
@@ -57,6 +58,7 @@ def pressure(value=0.0):
 PERIODIC = (FlowBC("periodic"), FlowBC("periodic"))
 
 
+# True if both sides are periodic (mixed periodic / non-periodic raises)
 def _is_periodic(bc):
     left, right = bc
     if (left.kind == "periodic") != (right.kind == "periodic"):
@@ -64,15 +66,15 @@ def _is_periodic(bc):
     return left.kind == "periodic"
 
 
+# Poisson boundary conditions for p implied by the flow boundary conditions.
 def pressure_bc(bc):
-    """Poisson boundary conditions for p implied by the flow boundary conditions."""
     if _is_periodic(bc):
         return POISSON_PERIODIC
     return tuple(neumann(0.0) if s.kind == "velocity" else dirichlet(s.value) for s in bc)
 
 
+# Impose prescribed boundary-face velocities (and u[n] = u[0] if periodic), in place.
 def apply_velocity_bc(u, bc):
-    """Impose prescribed boundary-face velocities (and u[n] = u[0] if periodic), in place."""
     if _is_periodic(bc):
         u[-1] = u[0]
         return u
@@ -84,12 +86,11 @@ def apply_velocity_bc(u, bc):
     return u
 
 
+# Quadrature weights of the faces: dx inside, dx/2 on non-periodic boundary faces.
+#
+# Periodic: the n independent faces get dx, the duplicate face n gets 0.
+# The weights sum to the domain length.
 def face_weights(grid, bc):
-    """Quadrature weights of the faces: dx inside, dx/2 on non-periodic boundary faces.
-
-    Periodic: the n independent faces get dx, the duplicate face n gets 0.
-    The weights sum to the domain length.
-    """
     w = xp.full(grid.n + 1, grid.dx)
     if _is_periodic(bc):
         w[-1] = 0.0
@@ -98,35 +99,33 @@ def face_weights(grid, bc):
     return w
 
 
-# --- operators -----------------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Operators
+# =============================================================================
+# Cell divergence (u[i+1] - u[i]) / dx as a cell array incl. (zero) ghosts.
 def divergence(u, grid):
-    """Cell divergence (u[i+1] - u[i]) / dx as a cell array incl. (zero) ghosts."""
     div = grid.zeros()
     div[grid.interior] = (u[1:] - u[:-1]) / grid.dx
     return div
 
 
+# Face gradient (p[i] - p[i-1]) / dx on the n + 1 interior faces.
+#
+# The ghost cells of p are filled with the Poisson boundary conditions bc_p,
+# so the boundary-face gradient is the one the boundary condition implies.
 def gradient(p, grid, bc_p):
-    """Face gradient (p[i] - p[i-1]) / dx on the n + 1 interior faces.
-
-    The ghost cells of p are filled with the Poisson boundary conditions bc_p,
-    so the boundary-face gradient is the one the boundary condition implies.
-    """
     fill_ghosts(p, grid, bc_p)
     ng, n = grid.n_ghost, grid.n
     return (p[ng : ng + n + 1] - p[ng - 1 : ng + n]) / grid.dx
 
 
+# d(u^2/2)/dx on the faces, central on the staggered grid.
+#
+# The momentum control volume of face i spans cell centres i-1 ... i; the flux
+# u_c^2/2 uses the cell-centre velocity u_c = (u[i] + u[i+1])/2. Faces with a
+# prescribed velocity get 0 (they are not updated). Pressure faces use the
+# one-sided difference (F_c[0] - u_face^2/2) / (dx/2).
 def convection(u, grid, bc):
-    """d(u^2/2)/dx on the faces, central on the staggered grid.
-
-    The momentum control volume of face i spans cell centres i-1 ... i; the flux
-    u_c^2/2 uses the cell-centre velocity u_c = (u[i] + u[i+1])/2. Faces with a
-    prescribed velocity get 0 (they are not updated). Pressure faces use the
-    one-sided difference (F_c[0] - u_face^2/2) / (dx/2).
-    """
     uc = 0.5 * (u[:-1] + u[1:])
     Fc = 0.5 * uc * uc
     conv = xp.zeros_like(u)
@@ -143,27 +142,24 @@ def convection(u, grid, bc):
     return conv
 
 
-# --- projection ------------------------------------------------------------------------
-
-
+# =============================================================================
+# 3) Projection
+# =============================================================================
+# Project u_star onto divergence-free fields.
+#
+# Solves L p = (rho/dt) div u*, then u = u* - (dt/rho) grad p.
+#
+# Parameters:
+#   u_star : face array, shape (n + 1,)
+#   grid : Grid1D (n_ghost >= 1)
+#   dt, rho : float
+#   bc : (FlowBC, FlowBC)
+#   method, solver_kw : passed to solve_poisson
+#
+# Returns:
+#   u : face array, divergence-free
+#   p : cell array incl. ghosts (pure velocity/periodic bc: mean(p) = 0)
 def project(u_star, grid, dt, bc, rho=1.0, method="direct", **solver_kw):
-    """Project u_star onto divergence-free fields.
-
-    Solves L p = (rho/dt) div u*, then u = u* - (dt/rho) grad p.
-
-    Parameters
-    ----------
-    u_star : face array, shape (n + 1,)
-    grid : Grid1D (n_ghost >= 1)
-    dt, rho : float
-    bc : (FlowBC, FlowBC)
-    method, solver_kw : passed to solve_poisson
-
-    Returns
-    -------
-    u : face array, divergence-free
-    p : cell array incl. ghosts (pure velocity/periodic bc: mean(p) = 0)
-    """
     if u_star.shape != (grid.n + 1,):
         raise ValueError(f"u_star must have shape ({grid.n + 1},), got {u_star.shape}")
     bc_p = pressure_bc(bc)
@@ -183,33 +179,32 @@ def project(u_star, grid, dt, bc, rho=1.0, method="direct", **solver_kw):
     return u, p
 
 
+# max |div u| over the interior cells (host float).
 def max_divergence(u, grid):
-    """max |div u| over the interior cells (host float)."""
     return float(to_numpy(xp.max(xp.abs(divergence(u, grid)[grid.interior]))))
 
 
-# --- time loop ---------------------------------------------------------------------------
-
-
+# =============================================================================
+# 4) Time loop
+# =============================================================================
+# Projection method (forward Euler + projection) for 1D incompressible Euler.
+#
+#     u* = u^n - dt d(u^2/2)/dx,    (u^{n+1}, p^{n+1}) = project(u*)
+#
+# The initial field is projected first (a non-solenoidal u0 is not admissible).
+# That projection uses homogeneous pressure values: it must only remove the
+# divergence, not already apply one step of the physical pressure drop.
+#
+# Returns:
+#   u : face array at t_end
+#   p : cell array (pressure of the last step)
+#   history : dict with arrays "t" and "U" (domain-averaged velocity, face weights)
 def solve_incompressible_1d(u0, grid, t_end, n_steps, bc, rho=1.0, method="direct", **solver_kw):
-    """Projection method (forward Euler + projection) for 1D incompressible Euler.
-
-        u* = u^n - dt d(u^2/2)/dx,    (u^{n+1}, p^{n+1}) = project(u*)
-
-    The initial field is projected first (a non-solenoidal u0 is not admissible).
-    That projection uses homogeneous pressure values: it must only remove the
-    divergence, not already apply one step of the physical pressure drop.
-
-    Returns
-    -------
-    u : face array at t_end
-    p : cell array (pressure of the last step)
-    history : dict with arrays "t" and "U" (domain-averaged velocity, face weights)
-    """
     dt = t_end / n_steps
     w = face_weights(grid, bc)
     L = float(to_numpy(xp.sum(w)))
 
+    # Trapezoidal mean of a face velocity field
     def mean_u(v):
         return float(to_numpy(xp.sum(w * v))) / L
 

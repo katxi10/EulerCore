@@ -13,6 +13,10 @@ from eulercore.grid import Grid1D
 from eulercore.initial_conditions import gaussian, square
 from eulercore.timestepping import INTEGRATORS
 
+
+# =============================================================================
+# 1) Setup and helpers
+# =============================================================================
 ALL_SCHEMES = [
     ("upwind", None),
     ("central", None),
@@ -24,6 +28,7 @@ ALL_SCHEMES = [
 ]
 
 
+# Advect `profile` over one period (a = 1, t_end = 1); exact solution = initial state
 def run_one_period(n, profile, scheme, limiter, integrator="ssprk3", cfl=0.5, a=1.0):
     g = Grid1D(0.0, 1.0, n)
     phi0 = profile(g)
@@ -31,9 +36,9 @@ def run_one_period(n, profile, scheme, limiter, integrator="ssprk3", cfl=0.5, a=
     return g, phi0, phi
 
 
-# --- building blocks -----------------------------------------------------------
-
-
+# =============================================================================
+# 2) Building blocks
+# =============================================================================
 def test_upwind_flux_picks_upwind_state():
     phiL, phiR = xp.asarray([1.0]), xp.asarray([3.0])
     assert float(to_numpy(upwind_flux(phiL, phiR, 2.0))[0]) == 2.0
@@ -70,9 +75,9 @@ def test_rhs_is_zero_for_constant_state():
         np.testing.assert_allclose(to_numpy(dphi), 0.0, atol=1e-12)
 
 
-# --- exactness and conservation ------------------------------------------------
-
-
+# =============================================================================
+# 3) Exactness and conservation
+# =============================================================================
 def test_upwind_euler_cfl_one_is_exact_shift():
     # nu = 1: phi_i^{n+1} = phi_{i-1}^n, so one period reproduces the initial state.
     g, phi0, phi = run_one_period(64, lambda g: square(g, 0.5, 0.3), "upwind", None, "euler", cfl=1.0)
@@ -98,9 +103,9 @@ def test_negative_velocity_is_mirror_image(scheme, limiter):
     np.testing.assert_allclose(to_numpy(neg)[::-1], to_numpy(pos), rtol=0, atol=1e-13)
 
 
-# --- stability and boundedness -------------------------------------------------
-
-
+# =============================================================================
+# 4) Stability and boundedness
+# =============================================================================
 def test_central_with_forward_euler_is_unstable():
     # Amplification factor |1 - i nu sin(theta)| > 1 for every nu > 0.
     g, phi0, phi = run_one_period(100, lambda g: square(g, 0.5, 0.3), "central", None, "euler")
@@ -125,11 +130,13 @@ def test_linear_second_order_schemes_oscillate(scheme, limiter):
     assert inner.max() > 1.05 or inner.min() < -0.05
 
 
-# --- convergence (1D-1 validation) --------------------------------------------
-
+# =============================================================================
+# 5) Convergence (1D-1 validation)
+# =============================================================================
 NS = [100, 200, 400, 800]
 
 
+# Smooth Gaussian for the convergence test
 def smooth_pulse(g):
     return gaussian(g, 0.5, 0.1)
 

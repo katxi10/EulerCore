@@ -36,6 +36,10 @@ from eulercore.plotting import (  # noqa: E402
     style_axes,
 )
 
+
+# =============================================================================
+# 1) Settings
+# =============================================================================
 OUT = Path(__file__).resolve().parent.parent / "output" / "burgers_1d"
 CFL = 0.5
 MEAN = 0.5
@@ -53,10 +57,14 @@ METHODS = {
 NONCONS_COLOR = SERIES[6]
 
 
+# =============================================================================
+# 2) Helper functions
+# =============================================================================
 def interior(g, a):
     return to_numpy(a[g.interior])
 
 
+# Shared legend, title, file name and close for the Burgers figures
 def finish(fig, axes, name, title, ncol):
     handles, labels = axes[0].get_legend_handles_labels()
     fig.legend(handles, labels, loc="outside lower center", ncol=ncol, frameon=False, labelcolor=TEXT)
@@ -65,6 +73,9 @@ def finish(fig, axes, name, title, ncol):
     plt.close(fig)
 
 
+# =============================================================================
+# 3) Plots and studies
+# =============================================================================
 def plot_sine():
     n = 64
     times = [0.5 * T_B, T_B, 2.0 * T_B]
@@ -86,6 +97,7 @@ def plot_sine():
            f"Burgers, u0 = 0.5 + sin(2πx), N = {n}, breaking time t_b = 1/(2π)", ncol=4)
 
 
+# Riemann problems: shock, transonic rarefaction, stationary shock -> riemann.png
 def plot_riemann():
     n, t, x0 = 100, 0.3, 0.5
     cases = [
@@ -114,6 +126,7 @@ def plot_riemann():
     finish(fig, axes, "riemann.png", f"Burgers Riemann problems, N = {n}, t = {t}", ncol=4)
 
 
+# Conservative vs. non-conservative form: wrong shock speed -> conservation.png
 def plot_conservation():
     n, t, x0 = 200, 0.3, 0.5
     cases = [("Shock 1 | 0", 1.0, 0.0), ("Shock 2 | 1", 2.0, 1.0)]
@@ -138,6 +151,7 @@ def plot_conservation():
            f"Conservative vs. non-conservative form, N = {n}, t = {t}, forward Euler", ncol=3)
 
 
+# L1 convergence before breaking (t = t_b / 2) -> convergence.png/.csv
 def convergence_study():
     ns = [50, 100, 200, 400, 800]
     t = 0.5 * T_B
@@ -183,14 +197,34 @@ def convergence_study():
     plt.close(fig)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    plot_sine()
-    plot_riemann()
-    plot_conservation()
-    convergence_study()
-    print(f"\nFigures and table written to {OUT}")
-
-
+# =============================================================================
+# 4) Run
+# =============================================================================
 if __name__ == "__main__":
-    main()
+    # Create output folder
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    # =========================================================================
+    # 1) Sine wave before and after breaking
+    # =========================================================================
+    plot_sine()
+
+
+    # =========================================================================
+    # 2) Riemann problems (shock and rarefaction)
+    # =========================================================================
+    plot_riemann()
+
+
+    # =========================================================================
+    # 3) Conservative vs. non-conservative form
+    # =========================================================================
+    plot_conservation()
+
+
+    # =========================================================================
+    # 4) Convergence study before breaking
+    # =========================================================================
+    convergence_study()
+
+    print(f"\nFigures and table written to {OUT}")

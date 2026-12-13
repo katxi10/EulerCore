@@ -21,6 +21,10 @@ from eulercore.mac2d import (
 )
 from eulercore.poisson import PERIODIC, dirichlet, neumann
 
+
+# =============================================================================
+# 1) Setup and helpers
+# =============================================================================
 BCS = {
     "periodic": (PERIODIC, PERIODIC),
     "neumann": ((neumann(), neumann()), (neumann(), neumann())),
@@ -29,18 +33,20 @@ BCS = {
 }
 
 
+# Small non-square test grid
 def grid(nx=12, ny=9, ng=2):
     return Grid2D(0.0, 1.0, nx, 0.0, 0.7, ny, n_ghost=ng)
 
 
+# Evaluate func at the (X, Y) positions of a grid location (cells, u-faces or v-faces)
 def at(coords, func):
     X, Y = coords
     return xp.asarray(func(to_numpy(X), to_numpy(Y)))
 
 
-# --- grid ------------------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Grid
+# =============================================================================
 def test_grid2d_shapes_and_locations():
     g = grid()
     assert g.p_shape == (16, 13) and g.u_shape == (17, 13) and g.v_shape == (16, 14)
@@ -60,9 +66,9 @@ def test_grid2d_shapes_and_locations():
     assert yv[0, 0] == 0.0 and yv[0, -1] == pytest.approx(0.7, abs=1e-15)
 
 
-# --- exactness ---------------------------------------------------------------------
-
-
+# =============================================================================
+# 3) Exactness
+# =============================================================================
 def test_gradient_exact_for_linear_field():
     g = grid()
     p = at(g.p_coords(), lambda x, y: 1.0 + 2.0 * x - 3.0 * y)
@@ -96,16 +102,19 @@ def test_divergence_telescopes_to_boundary_flux():
     assert total == pytest.approx(flux, abs=1e-12)
 
 
-# --- second order (2D-1 validation) -----------------------------------------------------
-
+# =============================================================================
+# 4) Second order (2D-1 validation)
+# =============================================================================
 NS = [16, 32, 64, 128]
 K = 2.0 * np.pi
 
 
+# Smooth periodic test field
 def p_smooth(x, y):
     return np.sin(K * x) * np.cos(K * y) + 0.3 * np.cos(K * x + 0.5)
 
 
+# Max errors of gradient, divergence and Laplacian on an n x n grid
 def max_errors(n):
     g = Grid2D(0.0, 1.0, n, 0.0, 1.0, n, n_ghost=1)
     p = at(g.p_coords(), p_smooth)
@@ -131,9 +140,9 @@ def test_operators_second_order():
         assert order.min() > 1.95, (name, order)
 
 
-# --- D G = L = matrix (2D-1 validation) ---------------------------------------------------------
-
-
+# =============================================================================
+# 5) D G = L = matrix (2D-1 validation)
+# =============================================================================
 @pytest.mark.parametrize("name", list(BCS))
 @pytest.mark.parametrize("ng", [1, 2])
 def test_div_grad_equals_laplacian_equals_matrix(name, ng):
@@ -165,11 +174,11 @@ def test_gradient_is_minus_adjoint_of_divergence():
     assert lhs == pytest.approx(rhs, rel=1e-12)
 
 
-# --- checkerboard ---------------------------------------------------------------------------
-
-
+# =============================================================================
+# 6) Checkerboard
+# =============================================================================
+# Periodic 'wide' Laplacian D_c G_c of a collocated grid (stencil spacing 2h).
 def collocated_laplacian_matrix(n, h):
-    """Periodic 'wide' Laplacian D_c G_c of a collocated grid (stencil spacing 2h)."""
     e = np.ones(n)
     L1 = sp.diags([e[:-2], -2 * e, e[:-2]], [-2, 0, 2], format="lil") / (4 * h * h)
     L1[0, n - 2] += 1 / (4 * h * h)
@@ -204,9 +213,9 @@ def test_null_space_mac_vs_collocated():
     assert np.sum(np.abs(eig_col) < tol) == 4
 
 
-# --- ghost filling ------------------------------------------------------------------------------
-
-
+# =============================================================================
+# 7) Ghost filling
+# =============================================================================
 def test_fill_ghosts_p_exact_for_linear_field():
     # Dirichlet/Neumann reflections reproduce linear fields if the bc values match.
     g = grid(ng=2)

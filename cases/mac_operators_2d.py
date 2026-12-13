@@ -36,31 +36,45 @@ from eulercore.plotting import (  # noqa: E402
     style_axes,
 )
 
+
+# =============================================================================
+# 1) Settings
+# =============================================================================
 OUT = Path(__file__).resolve().parent.parent / "output" / "mac_operators_2d"
 K = 2.0 * np.pi
 
 
+# =============================================================================
+# 2) Manufactured solution
+# =============================================================================
 def p_smooth(x, y):
     return np.sin(K * x) * np.cos(K * y) + 0.3 * np.cos(K * x + 0.5)
 
 
+# Exact dp/dx of the manufactured solution
 def dpdx(x, y):
     return K * np.cos(K * x) * np.cos(K * y) - 0.3 * K * np.sin(K * x + 0.5)
 
 
+# Exact dp/dy of the manufactured solution
 def dpdy(x, y):
     return -K * np.sin(K * x) * np.sin(K * y)
 
 
+# Exact Laplacian of the manufactured solution
 def lap_p(x, y):
     return -2 * K**2 * np.sin(K * x) * np.cos(K * y) - 0.3 * K**2 * np.cos(K * x + 0.5)
 
 
+# Evaluate func at the (X, Y) positions of a grid location (cells, u-faces or v-faces)
 def at(coords, func):
     X, Y = coords
     return xp.asarray(func(to_numpy(X), to_numpy(Y)))
 
 
+# =============================================================================
+# 3) Plots and studies
+# =============================================================================
 def plot_layout():
     g = Grid2D(0.0, 4.0, 4, 0.0, 3.0, 3, n_ghost=1)
     fig, ax = plt.subplots(figsize=(7.5, 6), constrained_layout=True)
@@ -75,6 +89,7 @@ def plot_layout():
         ax.axhline(y, color=TEXT_2, lw=0.6)
     ax.plot([0, 4, 4, 0, 0], [0, 0, 3, 3, 0], color=TEXT, lw=2.0)  # physical boundary
 
+    # Markers for one variable: filled inside the domain, open in the ghost layer
     def scatter(coords, interior, color, marker, label):
         X, Y = (to_numpy(c) for c in coords)
         mask = np.zeros(X.shape, bool)
@@ -106,6 +121,7 @@ def plot_layout():
     plt.close(fig)
 
 
+# Max error of gradient, divergence and Laplacian vs N -> convergence.png/.csv
 def convergence_study():
     ns = [16, 32, 64, 128, 256]
     names = ["gradient (faces)", "divergence (cells)", "Laplacian (cells)"]
@@ -145,6 +161,7 @@ def convergence_study():
     plt.close(fig)
 
 
+# Laplacian eigenvalues: MAC vs. collocated vs. exact -> spectrum.png
 def plot_spectrum():
     theta = np.linspace(0.0, np.pi, 400)  # k h
     fig, ax = plt.subplots(figsize=(6.5, 4.6), constrained_layout=True)
@@ -167,13 +184,28 @@ def plot_spectrum():
     plt.close(fig)
 
 
-def main():
-    OUT.mkdir(parents=True, exist_ok=True)
-    plot_layout()
-    convergence_study()
-    plot_spectrum()
-    print(f"\nFigures and table written to {OUT}")
-
-
+# =============================================================================
+# 4) Run
+# =============================================================================
 if __name__ == "__main__":
-    main()
+    # Create output folder
+    OUT.mkdir(parents=True, exist_ok=True)
+
+    # =========================================================================
+    # 1) Sketch of the staggered grid layout
+    # =========================================================================
+    plot_layout()
+
+
+    # =========================================================================
+    # 2) Convergence study of D, G and L
+    # =========================================================================
+    convergence_study()
+
+
+    # =========================================================================
+    # 3) Laplacian eigenvalues: MAC vs. collocated (checkerboard)
+    # =========================================================================
+    plot_spectrum()
+
+    print(f"\nFigures and table written to {OUT}")

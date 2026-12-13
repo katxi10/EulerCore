@@ -21,18 +21,24 @@ from eulercore.burgers import (
 )
 from eulercore.grid import Grid1D
 
+
+# =============================================================================
+# 1) Setup and helpers
+# =============================================================================
 T_B = ex.breaking_time()  # 1 / (2 pi) for u0 = sin(2 pi x)
 MEAN = 0.5  # u0 = 0.5 + sin(2 pi x): moving shock, sign change of u (sonic points)
 T_RIEMANN = 0.3
 X0 = 0.5
 
 
+# Solve the sine-wave problem u0 = MEAN + sin(2 pi x) up to time t
 def run_sine(n, t, flux, scheme, limiter="vanleer", integrator="ssprk3"):
     g = Grid1D(0.0, 1.0, n)
     u, _ = solve_burgers(ex.sine_wave(g, 0.0, mean=MEAN), g, t, 0.5, flux, scheme, limiter, integrator)
     return g, u
 
 
+# Solve a Riemann problem with discontinuity at X0 up to T_RIEMANN
 def run_riemann(n, uL, uR, flux="godunov", scheme="upwind", conservative=True, integrator="ssprk3"):
     g = Grid1D(0.0, 1.0, n)
     u0 = ex.riemann(g, uL, uR, X0, 0.0)
@@ -43,19 +49,19 @@ def run_riemann(n, uL, uR, flux="godunov", scheme="upwind", conservative=True, i
     return g, u
 
 
+# x where u crosses (uL + uR)/2, linear interpolation between centres.
 def shock_position(g, u, uL, uR):
-    """x where u crosses (uL + uR)/2, linear interpolation between centres."""
     x = to_numpy(g.x_centres[g.interior])
     v = to_numpy(u[g.interior]) - 0.5 * (uL + uR)
     i = np.nonzero(np.sign(v[:-1]) != np.sign(v[1:]))[0][0]
     return x[i] - v[i] * (x[i + 1] - x[i]) / (v[i + 1] - v[i])
 
 
-# --- numerical fluxes ------------------------------------------------------------
-
-
+# =============================================================================
+# 2) Numerical fluxes
+# =============================================================================
+# u at x/t = 0 of the exact Riemann solution.
 def exact_interface_state(uL, uR):
-    """u at x/t = 0 of the exact Riemann solution."""
     shock = uL > uR
     s = 0.5 * (uL + uR)
     return np.where(shock, np.where(s > 0, uL, uR), np.clip(0.0, uL, uR))
@@ -94,9 +100,9 @@ def test_roe_flux_violates_entropy_at_sonic_point():
     assert float(to_numpy(roe_flux(uL, uR))[0]) == 0.5
 
 
-# --- exact solutions -------------------------------------------------------------
-
-
+# =============================================================================
+# 3) Exact solutions
+# =============================================================================
 def test_transmissive_fill():
     g = Grid1D(0.0, 1.0, 5, n_ghost=2)
     u = g.zeros()
@@ -136,8 +142,9 @@ def test_riemann_exact_mass_balance(uL, uR):
     assert u.sum() * g.dx == pytest.approx(expected, rel=1e-13, abs=1e-13)
 
 
-# --- convergence before breaking (1D-2 validation) -------------------------------
-
+# =============================================================================
+# 4) Convergence before breaking (1D-2 validation)
+# =============================================================================
 NS = [100, 200, 400]
 
 
@@ -162,9 +169,9 @@ def test_convergence_before_breaking(flux, scheme, limiter, min_order, max_l1_at
     assert observed_order(NS, errs).min() > min_order
 
 
-# --- after breaking ---------------------------------------------------------------
-
-
+# =============================================================================
+# 5) After breaking
+# =============================================================================
 # Thresholds: measured L1 at N = 200 plus about 25 % margin. No order check:
 # the shock error is O(dx) with a constant that depends on the sub-cell shock
 # position, so observed orders scatter strongly for second-order schemes.
@@ -196,6 +203,7 @@ def test_tvd_and_maximum_principle(limiter):
     g = Grid1D(0.0, 1.0, 128)
     u = ex.sine_wave(g, 0.0, mean=MEAN)
 
+    # Total variation on the periodic domain
     def tv(v):
         w = to_numpy(v[g.interior])
         return np.abs(np.diff(np.append(w, w[0]))).sum()
@@ -209,9 +217,9 @@ def test_tvd_and_maximum_principle(limiter):
         tv0 = tv(u)
 
 
-# --- Riemann problems -------------------------------------------------------------
-
-
+# =============================================================================
+# 6) Riemann problems
+# =============================================================================
 @pytest.mark.parametrize(
     "uL, uR, flux, scheme, max_l1_at_200",
     [
